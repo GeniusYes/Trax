@@ -29,6 +29,7 @@ jobs:
           npm install
           npm run prepare-web
           npx cap add android
+          npx capacitor-assets generate --android --iconBackgroundColor '#0B0C0E' --iconBackgroundColorDark '#0B0C0E' --splashBackgroundColor '#0B0C0E' --splashBackgroundColorDark '#0B0C0E'
           npx cap sync android
 
       - name: Build Debug APK
