@@ -1,0 +1,9 @@
+{
+  "appId": "com.trax.workout",
+  "appName": "Trax",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "backgroundColor": "#0B0C0E"
+  }
+}
