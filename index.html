@@ -6,6 +6,7 @@
   <title>Trax — Трекер тренировок</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
       --bg-main: #0B0C0E;
@@ -42,6 +43,16 @@
 
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Идеально отцентрованный барабан времени: высота 168px (3 строки по 56px), без внешних отступов */
+    .wheel-wrapper {
+      position: relative;
+      height: 168px;
+      background-color: #0B0C0E;
+      border: 1px solid #24282F;
+      border-radius: 18px;
+      overflow: hidden;
+    }
 
     .wheel-container {
       position: relative;
@@ -124,7 +135,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <span id="currentCycleTitle" class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">АБОНЕМЕНТ №1</span>
-            <span id="currentCycleCustomName" class="text-xs font-medium text-gray-300 bg-[#1E2126] px-2.5 py-0.5 rounded-md hidden"></span>
+            <span id="currentCycleStartBadge" class="text-xs font-medium text-gray-300 bg-[#1E2126] px-2.5 py-0.5 rounded-md hidden"></span>
           </div>
           <div class="mt-2 flex items-baseline gap-3">
             <span id="remainingCount" class="text-5xl font-black tracking-tight text-white leading-none">10</span>
@@ -134,7 +145,7 @@
             </div>
           </div>
         </div>
-        <button onclick="openEditCurrentCycleModal()" title="Редактировать абонемент"
+        <button onclick="openEditCurrentCycleModal()" title="Редактировать количество тренировок"
           class="p-2.5 rounded-xl bg-[#1E2126] border border-[#2A2F37] text-gray-300 hover:text-[#A3FF12] hover:border-[#A3FF12]/50 active:scale-95 transition">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
@@ -142,14 +153,15 @@
         </button>
       </div>
 
+      <!-- Сетка кружков (всегда 2 строки) -->
       <div id="circlesGrid" class="grid gap-2.5 justify-items-center items-center py-1"></div>
     </section>
 
     <!-- Главные кнопки действий -->
     <section class="space-y-2.5">
-      <button id="btnHadWorkout" onclick="openLogModal()"
+      <button id="btnAddWorkout" onclick="openAddWorkoutModal()"
         class="w-full py-4 rounded-2xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-base tracking-tight shadow-[0_6px_24px_rgba(163,255,18,0.22)] active:scale-[0.99] transition disabled:opacity-40 disabled:pointer-events-none">
-        Была тренировка
+        Добавить тренировку
       </button>
 
       <button onclick="openNewCycleModal()"
@@ -176,61 +188,6 @@
         </div>
       </button>
       <div id="currentWorkoutsBody" class="px-5 pb-4 border-t border-[#24282F]/70 divide-y divide-[#24282F]/60"></div>
-    </section>
-
-    <!-- Блок: Отметить задним числом + Настройки -->
-    <section class="card divide-y divide-[#24282F]">
-      <div>
-        <button onclick="toggleSection('backdateOpen')" class="w-full px-5 py-4 flex items-center justify-between text-left">
-          <span class="text-sm font-bold text-white">Отметить задним числом</span>
-          <svg id="chevronBackdate" class="w-4 h-4 text-gray-400 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <polyline points="6 9 12 15 18 9"></polyline>
-          </svg>
-        </button>
-        <div id="backdateBody" class="hidden px-5 pb-5 space-y-3">
-          <button onclick="openDateTimePicker('backdate')"
-            class="w-full px-4 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] flex items-center justify-between text-sm font-semibold text-white hover:border-[#A3FF12]/60 transition">
-            <span id="backdateDisplay">Выберите дату и время</span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A3FF12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
-            </svg>
-          </button>
-
-          <input id="backdateComment" type="text" placeholder="Комментарий к тренировке"
-            class="w-full px-4 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-sm text-white placeholder-[#8E95A2] focus:outline-none focus:border-[#A3FF12]" />
-
-          <button onclick="addBackdateWorkout()"
-            class="w-full py-3 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm active:scale-[0.99] transition">
-            Добавить тренировку
-          </button>
-        </div>
-      </div>
-
-      <div>
-        <button onclick="toggleSection('settingsOpen')" class="w-full px-5 py-4 flex items-center justify-between text-left">
-          <span class="text-sm font-bold text-white">Настройки абонемента</span>
-          <svg id="chevronSettings" class="w-4 h-4 text-gray-400 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <polyline points="6 9 12 15 18 9"></polyline>
-          </svg>
-        </button>
-        <div id="settingsBody" class="hidden px-5 pb-5 space-y-4">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-[#8E95A2]">Количество тренировок</span>
-            <div class="flex items-center gap-3">
-              <button onclick="changeTotalWorkouts(-1)"
-                class="w-10 h-10 rounded-xl bg-[#1E2126] border border-[#2C313A] text-white font-bold text-lg flex items-center justify-center active:scale-95">−</button>
-              <span id="settingsTotalValue" class="w-8 text-center text-lg font-extrabold text-white">10</span>
-              <button onclick="changeTotalWorkouts(1)"
-                class="w-10 h-10 rounded-xl bg-[#1E2126] border border-[#2C313A] text-white font-bold text-lg flex items-center justify-center active:scale-95">+</button>
-            </div>
-          </div>
-          <button onclick="openCloudSettingsModal()"
-            class="w-full py-2.5 rounded-xl bg-[#1E2126] border border-[#2C313A] text-xs font-bold text-[#A3FF12] flex items-center justify-center gap-2">
-            <span>☁</span>
-            <span>Синхронизация с Google Диском</span>
-          </button>
-        </div>
-      </div>
     </section>
 
     <!-- Раздел: ИСТОРИЯ -->
@@ -262,147 +219,89 @@
     </section>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: Настройки облачной синхронизации -->
-  <div id="cloudModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+  <!-- МОДАЛЬНОЕ ОКНО: Добавить / Редактировать тренировку (единое окно с датой, барабаном и многострочным комментарием) -->
+  <div id="workoutModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
     <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
-        <div>
-          <span class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">Google Диск</span>
-          <h3 class="text-base font-extrabold text-white mt-0.5">Облачная синхронизация</h3>
-        </div>
-        <button onclick="closeCloudSettingsModal()" class="p-1.5 text-gray-400 hover:text-white text-lg leading-none">✕</button>
+        <h3 id="workoutModalTitle" class="text-base font-extrabold text-white">Добавить тренировку</h3>
+        <button onclick="closeWorkoutModal()" class="p-1.5 text-gray-400 hover:text-white text-lg leading-none">✕</button>
       </div>
 
-      <p class="text-xs text-[#8E95A2] leading-relaxed">
-        Вставьте URL веб-приложения Google Apps Script. Все изменения в офлайн-режиме сохраняются в очередь и автоматически улетают в Google Таблицу при появлении сети.
-      </p>
-
-      <div>
-        <label class="block text-[11px] text-[#8E95A2] mb-1">URL скрипта (заканчивается на /exec)</label>
-        <input id="cloudUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec"
-          class="w-full px-3.5 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-xs text-white placeholder-[#8E95A2] focus:outline-none focus:border-[#A3FF12]" />
-      </div>
-
-      <div id="cloudLastSyncInfo" class="text-[11px] text-[#8E95A2]">Статус: не настроено</div>
-
-      <div class="grid grid-cols-2 gap-2.5">
-        <button onclick="forcePullFromCloud()"
-          class="py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-gray-200 font-bold text-xs active:scale-95 transition">
-          Загрузить из облака
-        </button>
-        <button onclick="saveCloudUrlAndSync()"
-          class="py-3 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-xs active:scale-95 transition">
-          Сохранить и синхр.
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- МОДАЛЬНОЕ ОКНО: Новый абонемент -->
-  <div id="newCycleModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
-    <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
-      <div class="flex items-center justify-between">
-        <div>
-          <span id="newCycleAutoBadge" class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">АБОНЕМЕНТ №1</span>
-          <h3 class="text-base font-extrabold text-white mt-0.5">Новый абонемент</h3>
-        </div>
-        <button onclick="closeNewCycleModal()" class="p-1.5 text-gray-400 hover:text-white text-lg leading-none">✕</button>
-      </div>
-
-      <div>
-        <label class="block text-[11px] text-[#8E95A2] mb-1">Название абонемента</label>
-        <input id="newCycleNameInput" type="text" placeholder="Например: Силовой цикл / Зал"
-          class="w-full px-3.5 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-sm text-white placeholder-[#8E95A2] focus:outline-none focus:border-[#A3FF12]" />
-      </div>
-
-      <div>
-        <label class="block text-[11px] text-[#8E95A2] mb-1">Тренировок в абонементе</label>
-        <input id="newCycleTotalInput" type="number" min="1" max="60" value="10"
-          class="w-full px-3.5 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-sm font-bold text-white focus:outline-none focus:border-[#A3FF12]" />
-      </div>
-
-      <div class="grid grid-cols-2 gap-2.5 pt-1">
-        <button onclick="closeNewCycleModal()" class="py-3.5 rounded-xl bg-[#1E2126] text-gray-300 font-bold text-sm">Отмена</button>
-        <button onclick="confirmNewCycle()" class="py-3.5 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm">Создать</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- МОДАЛЬНОЕ ОКНО: Была тренировка -->
-  <div id="logModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
-    <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-extrabold text-white">Время тренировки</h3>
-        <button onclick="closeLogModal()" class="p-1.5 text-gray-400 hover:text-white text-lg leading-none">✕</button>
-      </div>
-
-      <div class="relative bg-[#0B0C0E] border border-[#24282F] rounded-2xl p-2">
-        <div class="wheel-highlight"></div>
-        <div class="grid grid-cols-[minmax(0,1fr)_28px_minmax(0,1fr)] items-center">
-          <div id="logHourWheel" class="wheel-container no-scrollbar"></div>
-          <div class="text-2xl font-black text-[#A3FF12] text-center select-none">:</div>
-          <div id="logMinWheel" class="wheel-container no-scrollbar"></div>
-        </div>
-        <div class="text-center text-[11px] text-[#8E95A2] mt-1">Нажмите на число в центре, чтобы ввести вручную</div>
-      </div>
-
-      <input id="logCommentInput" type="text" placeholder="Комментарий к тренировке"
-        class="w-full px-4 py-3.5 rounded-xl bg-[#1E2126] border border-[#2C313A] text-sm text-white placeholder-[#8E95A2] focus:outline-none focus:border-[#A3FF12]" />
-
-      <div class="grid grid-cols-2 gap-2.5 pt-1">
-        <button onclick="closeLogModal()"
-          class="py-3.5 rounded-xl bg-[#1E2126] text-gray-300 font-bold text-sm">Отмена</button>
-        <button onclick="confirmLogWorkout()"
-          class="py-3.5 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm">Сохранить</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- МОДАЛЬНОЕ ОКНО: Кастомный тёмный пикер даты и времени -->
-  <div id="dtModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
-    <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 id="dtModalTitle" class="text-base font-extrabold text-white">Дата и время</h3>
-        <button onclick="closeDtModal()" class="p-1.5 text-gray-400 hover:text-white text-lg leading-none">✕</button>
-      </div>
-
+      <!-- Выбор даты (по умолчанию сегодняшняя, можно выбрать любую прошлую) -->
       <div class="grid grid-cols-3 gap-2">
         <div>
           <label class="block text-[11px] text-[#8E95A2] mb-1">День</label>
-          <select id="dtDay" class="w-full bg-[#1E2126] border border-[#2C313A] rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:border-[#A3FF12] focus:outline-none"></select>
+          <select id="wmDay" class="w-full bg-[#1E2126] border border-[#2C313A] rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:border-[#A3FF12] focus:outline-none"></select>
         </div>
         <div>
           <label class="block text-[11px] text-[#8E95A2] mb-1">Месяц</label>
-          <select id="dtMonth" class="w-full bg-[#1E2126] border border-[#2C313A] rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:border-[#A3FF12] focus:outline-none"></select>
+          <select id="wmMonth" class="w-full bg-[#1E2126] border border-[#2C313A] rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:border-[#A3FF12] focus:outline-none"></select>
         </div>
         <div>
           <label class="block text-[11px] text-[#8E95A2] mb-1">Год</label>
-          <select id="dtYear" class="w-full bg-[#1E2126] border border-[#2C313A] rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:border-[#A3FF12] focus:outline-none"></select>
+          <select id="wmYear" class="w-full bg-[#1E2126] border border-[#2C313A] rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:border-[#A3FF12] focus:outline-none"></select>
         </div>
       </div>
 
-      <div class="relative bg-[#0B0C0E] border border-[#24282F] rounded-2xl p-2">
-        <div class="wheel-highlight"></div>
-        <div class="grid grid-cols-[minmax(0,1fr)_28px_minmax(0,1fr)] items-center">
-          <div id="dtHourWheel" class="wheel-container no-scrollbar"></div>
-          <div class="text-2xl font-black text-[#A3FF12] text-center select-none">:</div>
-          <div id="dtMinWheel" class="wheel-container no-scrollbar"></div>
+      <!-- Барабан времени (строгая геометрия без смещения) -->
+      <div class="space-y-1">
+        <div class="wheel-wrapper">
+          <div class="wheel-highlight"></div>
+          <div class="grid grid-cols-[minmax(0,1fr)_28px_minmax(0,1fr)] items-center h-full px-6">
+            <div id="wmHourWheel" class="wheel-container no-scrollbar"></div>
+            <div class="text-2xl font-black text-[#A3FF12] text-center select-none leading-none">:</div>
+            <div id="wmMinWheel" class="wheel-container no-scrollbar"></div>
+          </div>
         </div>
-        <div class="text-center text-[11px] text-[#8E95A2] mt-1">Нажмите на число в центре для ручного ввода</div>
+        <div class="text-center text-[11px] text-[#8E95A2]">Нажмите на число в центре для ручного ввода</div>
       </div>
 
-      <div id="dtCommentWrap" class="hidden">
-        <input id="dtCommentInput" type="text" placeholder="Комментарий к тренировке"
-          class="w-full px-4 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-sm text-white placeholder-[#8E95A2] focus:outline-none focus:border-[#A3FF12]" />
-      </div>
+      <!-- Многострочный комментарий -->
+      <textarea id="wmCommentInput" rows="3" placeholder="Комментарий к тренировке"
+        class="w-full px-4 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-sm text-white placeholder-[#8E95A2] focus:outline-none focus:border-[#A3FF12] resize-none leading-relaxed"></textarea>
 
       <div class="flex items-center gap-2 pt-1">
-        <button id="dtDeleteBtn" onclick="deleteEditingWorkout()"
+        <button id="wmDeleteBtn" onclick="askDeleteWorkout()"
           class="hidden px-4 py-3.5 rounded-xl bg-red-500/15 border border-red-500/40 text-red-400 font-bold text-sm">Удалить</button>
-        <button onclick="closeDtModal()"
+        <button onclick="closeWorkoutModal()"
           class="flex-1 py-3.5 rounded-xl bg-[#1E2126] text-gray-300 font-bold text-sm">Отмена</button>
-        <button onclick="confirmDtModal()"
-          class="flex-1 py-3.5 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm">Применить</button>
+        <button onclick="confirmWorkoutModal()"
+          class="flex-1 py-3.5 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: Просмотр полного многострочного комментария -->
+  <div id="viewCommentModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <span id="vcDateBadge" class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]"></span>
+          <h3 class="text-base font-extrabold text-white mt-0.5">Комментарий к тренировке</h3>
+        </div>
+        <button onclick="closeViewCommentModal()" class="p-1.5 text-gray-400 hover:text-white text-lg leading-none">✕</button>
+      </div>
+
+      <div id="vcText" class="p-4 rounded-2xl bg-[#0B0C0E] border border-[#24282F] text-sm text-gray-200 whitespace-pre-wrap leading-relaxed max-h-64 overflow-y-auto"></div>
+
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button onclick="closeViewCommentModal()" class="py-3.5 rounded-xl bg-[#1E2126] text-gray-300 font-bold text-sm">Закрыть</button>
+        <button id="vcEditBtn" class="py-3.5 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm">Редактировать</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: Подтверждение удаления (цикла или тренировки) -->
+  <div id="confirmDeleteModal" class="fixed inset-0 z-[65] hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4 text-center">
+      <div class="w-11 h-11 rounded-full bg-red-500/15 border border-red-500/40 text-red-400 flex items-center justify-center mx-auto text-lg font-black">!</div>
+      <div class="space-y-1">
+        <h4 id="confirmDeleteTitle" class="text-base font-extrabold text-white">Удалить?</h4>
+        <p id="confirmDeleteDesc" class="text-xs text-[#8E95A2] leading-relaxed">Это действие нельзя отменить.</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button onclick="closeConfirmDeleteModal()" class="py-3 rounded-xl bg-[#1E2126] text-gray-300 font-bold text-sm">Отмена</button>
+        <button id="confirmDeleteActionBtn" class="py-3 rounded-xl bg-red-500 text-white font-extrabold text-sm">Удалить</button>
       </div>
     </div>
   </div>
@@ -420,21 +319,39 @@
     </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: Редактирование абонемента -->
+  <!-- МОДАЛЬНОЕ ОКНО: Новый абонемент (без ручного названия — даты появятся автоматически) -->
+  <div id="newCycleModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <span id="newCycleAutoBadge" class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">АБОНЕМЕНТ №1</span>
+          <h3 class="text-base font-extrabold text-white mt-0.5">Новый абонемент</h3>
+        </div>
+        <button onclick="closeNewCycleModal()" class="p-1.5 text-gray-400 hover:text-white text-lg leading-none">✕</button>
+      </div>
+
+      <div>
+        <label class="block text-[11px] text-[#8E95A2] mb-1">Тренировок в абонементе</label>
+        <input id="newCycleTotalInput" type="number" min="1" max="60" value="10"
+          class="w-full px-3.5 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-sm font-bold text-white focus:outline-none focus:border-[#A3FF12]" />
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button onclick="closeNewCycleModal()" class="py-3.5 rounded-xl bg-[#1E2126] text-gray-300 font-bold text-sm">Отмена</button>
+        <button onclick="confirmNewCycle()" class="py-3.5 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm">Создать</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: Редактирование абонемента (количество тренировок) -->
   <div id="editCycleModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
     <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <div>
           <span id="editCycleReadonlyNum" class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">АБОНЕМЕНТ №1</span>
-          <h3 class="text-base font-extrabold text-white mt-0.5">Редактировать абонемент</h3>
+          <h3 class="text-base font-extrabold text-white mt-0.5">Параметры абонемента</h3>
         </div>
         <button onclick="closeEditCycleModal()" class="p-1.5 text-gray-400 hover:text-white text-lg leading-none">✕</button>
-      </div>
-
-      <div>
-        <label class="block text-[11px] text-[#8E95A2] mb-1">Название абонемента</label>
-        <input id="editCycleName" type="text" placeholder="Например: Масса / Зал"
-          class="w-full px-3.5 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-sm text-white placeholder-[#8E95A2] focus:outline-none focus:border-[#A3FF12]" />
       </div>
 
       <div>
@@ -455,7 +372,7 @@
     </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: Универсальный экспорт -->
+  <!-- МОДАЛЬНОЕ ОКНО: Экспорт (Скачать Excel .xlsx и текст Для тренера) -->
   <div id="exportModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
     <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
@@ -466,33 +383,18 @@
         <button onclick="closeExportModal()" class="p-1.5 text-gray-400 hover:text-white text-lg leading-none">✕</button>
       </div>
 
-      <div class="grid grid-cols-2 gap-2.5">
-        <button onclick="downloadOrShareExcelFile()"
-          class="p-3.5 rounded-2xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-xs flex flex-col items-center justify-center gap-1.5 active:scale-[0.98] transition shadow-[0_4px_16px_rgba(163,255,18,0.2)]">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-          </svg>
-          <span>Скачать Excel (.xlsx)</span>
-        </button>
-
-        <button onclick="exportToGoogleSheets()"
-          class="p-3.5 rounded-2xl bg-[#1E2126] border border-[#2C313A] hover:border-[#A3FF12]/60 text-white font-bold text-xs flex flex-col items-center justify-center gap-1.5 active:scale-[0.98] transition">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A3FF12" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/>
-          </svg>
-          <span>В Google Таблицы</span>
-        </button>
-      </div>
+      <button onclick="downloadOrShareExcelFile()"
+        class="w-full py-3.5 rounded-2xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition shadow-[0_4px_16px_rgba(163,255,18,0.2)]">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <span>Скачать Excel (.xlsx)</span>
+      </button>
 
       <div class="space-y-2">
         <div class="flex items-center justify-between">
-          <div class="flex bg-[#0B0C0E] p-1 rounded-xl border border-[#24282F]">
-            <button id="tabTextPreview" onclick="switchExportPreview('text')"
-              class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1E2126] text-[#A3FF12] transition">Для тренера</button>
-            <button id="tabTablePreview" onclick="switchExportPreview('table')"
-              class="px-3 py-1.5 rounded-lg text-xs font-bold text-[#8E95A2] hover:text-white transition">Таблица</button>
-          </div>
-          <button onclick="copyCurrentExportPreview()"
+          <span class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">Для тренера</span>
+          <button onclick="copyCoachText()"
             class="px-3 py-1.5 rounded-xl bg-[#A3FF12]/15 border border-[#A3FF12]/50 text-[#A3FF12] text-xs font-bold active:scale-95 transition">
             Копировать
           </button>
@@ -504,46 +406,104 @@
     </div>
   </div>
 
+  <!-- МОДАЛЬНОЕ ОКНО: Google Диск (OAuth-синхронизация) -->
+  <div id="cloudModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">Google Диск</span>
+          <h3 class="text-base font-extrabold text-white mt-0.5">Облачная синхронизация</h3>
+        </div>
+        <button onclick="closeCloudSettingsModal()" class="p-1.5 text-gray-400 hover:text-white text-lg leading-none">✕</button>
+      </div>
+
+      <p class="text-xs text-[#8E95A2] leading-relaxed">
+        Войдите в свой Google-аккаунт. Приложение создаст на вашем Google Диске папку <span class="text-white font-semibold">Trax_Workout_Tracker</span> и будет автоматически сохранять туда всю историю тренировок. В офлайн-режиме данные накапливаются на устройстве и отправляются в облако при появлении сети.
+      </p>
+
+      <div class="p-3.5 rounded-2xl bg-[#1E2126] border border-[#2C313A] space-y-1.5">
+        <div id="cloudAccountStatus" class="text-xs font-bold text-white">Аккаунт: не подключён</div>
+        <div id="cloudLastSyncInfo" class="text-[11px] text-[#8E95A2]">Нажмите «Войти через Google» для привязки Диска</div>
+      </div>
+
+      <div id="cloudAuthDisconnected" class="space-y-2">
+        <button onclick="signInWithGoogle(true)"
+          class="w-full py-3.5 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm flex items-center justify-center gap-2.5 active:scale-[0.99] transition shadow-[0_4px_16px_rgba(163,255,18,0.2)]">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M21.35 11.1h-9.18v2.92h5.27c-.23 1.24-.92 2.29-1.96 2.99v2.48h3.17c1.86-1.71 2.93-4.23 2.93-7.19 0-.4-.04-.8-.23-1.2z"/>
+            <path d="M12.17 21c2.65 0 4.88-.88 6.5-2.38l-3.17-2.48c-.88.59-2.01.94-3.33.94-2.56 0-4.73-1.73-5.51-4.05H3.39v2.55C5.01 18.79 8.33 21 12.17 21z"/>
+            <path d="M6.66 13.03c-.2-.59-.31-1.22-.31-1.88s.11-1.29.31-1.88V6.72H3.39C2.73 8.04 2.35 9.54 2.35 11.15s.38 3.11 1.04 4.43l3.27-2.55z"/>
+            <path d="M12.17 5.22c1.44 0 2.74.5 3.76 1.47l2.82-2.82C17.04 2.27 14.82 1.3 12.17 1.3 8.33 1.3 5.01 3.51 3.39 6.72l3.27 2.55c.78-2.32 2.95-4.05 5.51-4.05z"/>
+          </svg>
+          <span>Войти через Google</span>
+        </button>
+      </div>
+
+      <div id="cloudAuthConnected" class="hidden space-y-2.5">
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="manualSyncNow()"
+            class="py-3 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-xs active:scale-95 transition">
+            Синхронизировать
+          </button>
+          <button onclick="forcePullFromDrive()"
+            class="py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-gray-200 font-bold text-xs active:scale-95 transition">
+            Загрузить с Диска
+          </button>
+        </div>
+        <button onclick="disconnectGoogleDrive()"
+          class="w-full py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 font-bold text-xs active:scale-95 transition">
+          Отключить Google Диск
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Всплывающее уведомление (Toast) -->
   <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] hidden px-4 py-2.5 rounded-full bg-[#1E2126] border border-[#A3FF12]/60 text-white text-xs font-bold shadow-xl"></div>
 
   <script>
+    const GOOGLE_CLIENT_ID = '40855097002-9cjvld1k8m0pr392tv7t2of63f6n4ehi.apps.googleusercontent.com';
+    const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+    const DRIVE_FOLDER_NAME = 'Trax_Workout_Tracker';
+    const DRIVE_FILE_NAME = 'trax_data.json';
+
     const STORAGE_KEY = 'trax_workout_tracker_v4';
-    const CLOUD_META_KEY = 'trax_cloud_sync_meta_v1';
+    const CLOUD_META_KEY = 'trax_drive_sync_meta_v2';
+
     const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+    const MONTHS_GENITIVE = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
     const MONTHS_FULL = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
     const WEEKDAYS_SHORT = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
 
     let state = loadState();
     let cloudMeta = loadCloudMeta();
     let isSyncing = false;
+    let tokenClient = null;
+    let pendingTokenResolve = null;
 
     let selectedHistoryIds = new Set();
     let expandedHistoryIds = new Set();
 
-    let logWheelState = { hour: 18, min: 0 };
-    let dtWheelState = { hour: 18, min: 0 };
-    let backdateSelected = new Date();
-    let dtModalContext = null;
+    let wmWheelState = { hour: 18, min: 0 };
+    let wmContext = null; // { mode: 'add' | 'edit', cycleId?: string, workoutId?: string }
     let manualInputTarget = null;
     let editingCycleTarget = null;
+    let pendingDeleteCallback = null;
 
-    let cachedExport = { rows: [], tsv: '', messengerText: '', mode: 'text' };
+    let cachedExport = { rows: [], messengerText: '' };
 
-    // Регистрация Service Worker для 100% работы в авиарежиме
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
-    }
-
+    // ==================== GOOGLE DRIVE SYNC ====================
     function loadCloudMeta() {
       try {
         const raw = localStorage.getItem(CLOUD_META_KEY);
         if (raw) return JSON.parse(raw);
       } catch (e) {}
       return {
-        scriptUrl: '',
+        connected: false,
+        accessToken: '',
+        tokenExpiresAt: 0,
+        folderId: '',
+        fileId: '',
         updatedAt: 0,
         pendingPush: false,
         lastSyncedAt: 0
@@ -555,12 +515,108 @@
       updateSyncBadge();
     }
 
+    function initGoogleTokenClient() {
+      if (tokenClient) return true;
+      if (!window.google || !google.accounts || !google.accounts.oauth2) return false;
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: DRIVE_SCOPE,
+        callback: (resp) => {
+          if (resp && resp.access_token) {
+            cloudMeta.connected = true;
+            cloudMeta.accessToken = resp.access_token;
+            cloudMeta.tokenExpiresAt = Date.now() + ((Number(resp.expires_in) || 3500) - 60) * 1000;
+            saveCloudMeta();
+            if (pendingTokenResolve) {
+              const res = pendingTokenResolve;
+              pendingTokenResolve = null;
+              res(resp.access_token);
+            }
+          } else if (pendingTokenResolve) {
+            const res = pendingTokenResolve;
+            pendingTokenResolve = null;
+            res(null);
+          }
+        },
+        error_callback: () => {
+          if (pendingTokenResolve) {
+            const res = pendingTokenResolve;
+            pendingTokenResolve = null;
+            res(null);
+          }
+        }
+      });
+      return true;
+    }
+
+    function getValidDriveToken(interactive = false) {
+      return new Promise((resolve) => {
+        if (cloudMeta.accessToken && Date.now() < cloudMeta.tokenExpiresAt) {
+          resolve(cloudMeta.accessToken);
+          return;
+        }
+        if (!navigator.onLine || !initGoogleTokenClient()) {
+          resolve(null);
+          return;
+        }
+        pendingTokenResolve = resolve;
+        try {
+          tokenClient.requestAccessToken({ prompt: interactive ? 'consent' : '' });
+        } catch (e) {
+          pendingTokenResolve = null;
+          resolve(null);
+        }
+      });
+    }
+
+    async function signInWithGoogle(notify = true) {
+      if (!navigator.onLine) {
+        showToast('Нет подключения к интернету');
+        return;
+      }
+      if (!initGoogleTokenClient()) {
+        showToast('Сервис Google ещё загружается, повторите через секунду');
+        return;
+      }
+      const token = await getValidDriveToken(true);
+      if (!token) {
+        showToast('Не удалось выполнить вход в Google');
+        return;
+      }
+      closeCloudSettingsModal();
+      if (notify) showToast('Google Диск подключён');
+      if (state.current.workouts.length > 0 || state.history.length > 0) {
+        cloudMeta.pendingPush = true;
+        saveCloudMeta();
+      }
+      await syncWithDrive(notify);
+    }
+
+    function disconnectGoogleDrive() {
+      if (cloudMeta.accessToken && window.google && google.accounts && google.accounts.oauth2) {
+        try { google.accounts.oauth2.revoke(cloudMeta.accessToken, () => {}); } catch (e) {}
+      }
+      cloudMeta = {
+        connected: false,
+        accessToken: '',
+        tokenExpiresAt: 0,
+        folderId: '',
+        fileId: '',
+        updatedAt: cloudMeta.updatedAt || 0,
+        pendingPush: false,
+        lastSyncedAt: 0
+      };
+      saveCloudMeta();
+      updateCloudModalUI();
+      showToast('Google Диск отключён');
+    }
+
     function updateSyncBadge() {
       const dot = document.getElementById('syncDot');
       const label = document.getElementById('syncLabel');
       if (!dot || !label) return;
 
-      if (!cloudMeta.scriptUrl) {
+      if (!cloudMeta.connected) {
         dot.className = 'w-2 h-2 rounded-full bg-gray-500';
         label.textContent = 'Облако';
         return;
@@ -585,18 +641,37 @@
       }
 
       dot.className = 'w-2 h-2 rounded-full bg-[#A3FF12]';
-      label.textContent = 'Синхр. ✓';
+      label.textContent = 'Диск ✓';
+    }
+
+    function updateCloudModalUI() {
+      const statusEl = document.getElementById('cloudAccountStatus');
+      const infoEl = document.getElementById('cloudLastSyncInfo');
+      const discBlock = document.getElementById('cloudAuthDisconnected');
+      const connBlock = document.getElementById('cloudAuthConnected');
+
+      if (cloudMeta.connected) {
+        statusEl.textContent = 'Аккаунт: Google Диск подключён';
+        statusEl.className = 'text-xs font-bold text-[#A3FF12]';
+        discBlock.classList.add('hidden');
+        connBlock.classList.remove('hidden');
+        if (cloudMeta.lastSyncedAt) {
+          const d = new Date(cloudMeta.lastSyncedAt);
+          infoEl.textContent = `Последняя синхронизация: ${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+        } else {
+          infoEl.textContent = 'Папка: Trax_Workout_Tracker / trax_data.json';
+        }
+      } else {
+        statusEl.textContent = 'Аккаунт: не подключён';
+        statusEl.className = 'text-xs font-bold text-white';
+        discBlock.classList.remove('hidden');
+        connBlock.classList.add('hidden');
+        infoEl.textContent = 'Нажмите «Войти через Google» для привязки Диска';
+      }
     }
 
     function openCloudSettingsModal() {
-      document.getElementById('cloudUrlInput').value = cloudMeta.scriptUrl || '';
-      const info = document.getElementById('cloudLastSyncInfo');
-      if (cloudMeta.lastSyncedAt) {
-        const d = new Date(cloudMeta.lastSyncedAt);
-        info.textContent = `Последняя синхронизация: ${formatFullDateTime(d)}${cloudMeta.pendingPush ? ' (есть локальные изменения в очереди)' : ''}`;
-      } else {
-        info.textContent = cloudMeta.scriptUrl ? 'Ссылка задана, ожидается первая синхронизация' : 'Статус: не настроено';
-      }
+      updateCloudModalUI();
       document.getElementById('cloudModal').classList.remove('hidden');
     }
 
@@ -604,113 +679,238 @@
       document.getElementById('cloudModal').classList.add('hidden');
     }
 
-    async function saveCloudUrlAndSync() {
-      const url = document.getElementById('cloudUrlInput').value.trim();
-      cloudMeta.scriptUrl = url;
-      if (url) cloudMeta.pendingPush = true;
-      saveCloudMeta();
+    async function manualSyncNow() {
       closeCloudSettingsModal();
-      if (url) {
-        await syncWithCloud(true);
-      } else {
-        showToast('Облачная синхронизация отключена');
-      }
-    }
-
-    async function forcePullFromCloud() {
-      const url = document.getElementById('cloudUrlInput').value.trim();
-      if (!url) {
-        showToast('Сначала вставьте URL скрипта');
+      const token = await getValidDriveToken(true);
+      if (!token) {
+        showToast('Требуется повторный вход в Google');
         return;
       }
-      cloudMeta.scriptUrl = url;
-      cloudMeta.pendingPush = false;
+      cloudMeta.pendingPush = true;
       saveCloudMeta();
-      closeCloudSettingsModal();
-      await pullFromCloud(true);
+      await syncWithDrive(true);
     }
 
-    async function syncWithCloud(notify = false) {
-      if (!cloudMeta.scriptUrl || !navigator.onLine || isSyncing) {
+    async function forcePullFromDrive() {
+      closeCloudSettingsModal();
+      const token = await getValidDriveToken(true);
+      if (!token) {
+        showToast('Требуется повторный вход в Google');
+        return;
+      }
+      cloudMeta.updatedAt = 0;
+      cloudMeta.pendingPush = false;
+      saveCloudMeta();
+      await pullFromDrive(true);
+    }
+
+    async function ensureDriveFolder(token) {
+      if (cloudMeta.folderId) {
+        const check = await fetch(`https://www.googleapis.com/drive/v3/files/${cloudMeta.folderId}?fields=id,trashed`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (check.ok) {
+          const info = await check.json();
+          if (info && !info.trashed) return cloudMeta.folderId;
+        }
+      }
+
+      const q = encodeURIComponent(`name='${DRIVE_FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+      const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&spaces=drive`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (searchRes.ok) {
+        const searchData = await searchRes.json();
+        if (searchData.files && searchData.files.length > 0) {
+          cloudMeta.folderId = searchData.files[0].id;
+          saveCloudMeta();
+          return cloudMeta.folderId;
+        }
+      }
+
+      const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          name: DRIVE_FOLDER_NAME,
+          mimeType: 'application/vnd.google-apps.folder'
+        })
+      });
+      if (!createRes.ok) throw new Error('Folder create failed');
+      const created = await createRes.json();
+      cloudMeta.folderId = created.id;
+      saveCloudMeta();
+      return cloudMeta.folderId;
+    }
+
+    async function findDriveDataFile(token, folderId) {
+      if (cloudMeta.fileId) {
+        const check = await fetch(`https://www.googleapis.com/drive/v3/files/${cloudMeta.fileId}?fields=id,trashed`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (check.ok) {
+          const info = await check.json();
+          if (info && !info.trashed) return cloudMeta.fileId;
+        }
+      }
+
+      const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and '${folderId}' in parents and trashed=false`);
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&spaces=drive`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data.files && data.files.length > 0) {
+        cloudMeta.fileId = data.files[0].id;
+        saveCloudMeta();
+        return cloudMeta.fileId;
+      }
+      return null;
+    }
+
+    async function readDriveDataFile(token, fileId) {
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    }
+
+    async function writeDriveDataFile(token, folderId, existingFileId, contentObj) {
+      const metadata = existingFileId
+        ? { name: DRIVE_FILE_NAME, mimeType: 'application/json' }
+        : { name: DRIVE_FILE_NAME, mimeType: 'application/json', parents: [folderId] };
+
+      const boundary = '-------trax_drive_sync_boundary';
+      const body =
+        `--${boundary}\r\n` +
+        `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+        `${JSON.stringify(metadata)}\r\n` +
+        `--${boundary}\r\n` +
+        `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+        `${JSON.stringify(contentObj)}\r\n` +
+        `--${boundary}--`;
+
+      const url = existingFileId
+        ? `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=multipart`
+        : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+
+      const res = await fetch(url, {
+        method: existingFileId ? 'PATCH' : 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': `multipart/related; boundary="${boundary}"`
+        },
+        body
+      });
+      if (!res.ok) throw new Error('File upload failed');
+      const saved = await res.json();
+      cloudMeta.fileId = saved.id;
+      saveCloudMeta();
+    }
+
+    async function syncWithDrive(notify = false) {
+      if (!cloudMeta.connected || !navigator.onLine || isSyncing) {
         updateSyncBadge();
         return;
       }
       if (cloudMeta.pendingPush) {
-        await pushToCloud(notify);
+        await pushToDrive(notify);
       } else {
-        await pullFromCloud(notify);
+        await pullFromDrive(notify);
       }
     }
 
-    async function pushToCloud(notify = false) {
-      if (!cloudMeta.scriptUrl || !navigator.onLine || isSyncing) return;
+    async function pushToDrive(notify = false) {
+      if (!cloudMeta.connected || !navigator.onLine || isSyncing) return;
       isSyncing = true;
       updateSyncBadge();
 
       try {
-        const res = await fetch(cloudMeta.scriptUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            updatedAt: cloudMeta.updatedAt || Date.now(),
-            payload: state
-          })
-        });
-        const data = await res.json();
+        const token = await getValidDriveToken(false);
+        if (!token) return;
 
-        if (data.status === 'saved') {
-          cloudMeta.pendingPush = false;
-          cloudMeta.lastSyncedAt = Date.now();
-          saveCloudMeta();
-          if (notify) showToast('Синхронизировано с Google Таблицей');
-        } else if (data.status === 'outdated' && data.payload) {
-          state = data.payload;
-          renumberAllCycles();
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          cloudMeta.updatedAt = data.updatedAt;
-          cloudMeta.pendingPush = false;
-          cloudMeta.lastSyncedAt = Date.now();
-          saveCloudMeta();
-          render();
-          if (notify) showToast('Загружена более свежая версия из облака');
+        const folderId = await ensureDriveFolder(token);
+        const fileId = await findDriveDataFile(token, folderId);
+
+        if (fileId) {
+          const remote = await readDriveDataFile(token, fileId);
+          if (remote && remote.payload && Number(remote.updatedAt) > (cloudMeta.updatedAt || 0)) {
+            state = remote.payload;
+            renumberAllCycles();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            cloudMeta.updatedAt = Number(remote.updatedAt);
+            cloudMeta.pendingPush = false;
+            cloudMeta.lastSyncedAt = Date.now();
+            saveCloudMeta();
+            render();
+            if (notify) showToast('Загружена свежая версия с Диска');
+            return;
+          }
         }
+
+        const stamp = cloudMeta.updatedAt || Date.now();
+        await writeDriveDataFile(token, folderId, fileId, {
+          updatedAt: stamp,
+          payload: state
+        });
+
+        cloudMeta.updatedAt = stamp;
+        cloudMeta.pendingPush = false;
+        cloudMeta.lastSyncedAt = Date.now();
+        saveCloudMeta();
+        if (notify) showToast('Сохранено на Google Диск');
       } catch (e) {
-        // Оставляем pendingPush = true для следующей попытки
       } finally {
         isSyncing = false;
         updateSyncBadge();
       }
     }
 
-    async function pullFromCloud(notify = false) {
-      if (!cloudMeta.scriptUrl || !navigator.onLine || isSyncing) return;
+    async function pullFromDrive(notify = false) {
+      if (!cloudMeta.connected || !navigator.onLine || isSyncing) return;
       isSyncing = true;
       updateSyncBadge();
 
       try {
-        const res = await fetch(cloudMeta.scriptUrl);
-        const data = await res.json();
+        const token = await getValidDriveToken(false);
+        if (!token) return;
 
-        if (data && data.payload && Number(data.updatedAt) > (cloudMeta.updatedAt || 0)) {
-          state = data.payload;
+        const folderId = await ensureDriveFolder(token);
+        const fileId = await findDriveDataFile(token, folderId);
+
+        if (!fileId) {
+          if (state.current.workouts.length > 0 || state.history.length > 0) {
+            isSyncing = false;
+            cloudMeta.pendingPush = true;
+            cloudMeta.updatedAt = Date.now();
+            saveCloudMeta();
+            await pushToDrive(notify);
+            return;
+          }
+          cloudMeta.lastSyncedAt = Date.now();
+          saveCloudMeta();
+          if (notify) showToast('Папка создана, данных пока нет');
+          return;
+        }
+
+        const remote = await readDriveDataFile(token, fileId);
+        if (remote && remote.payload && Number(remote.updatedAt) > (cloudMeta.updatedAt || 0)) {
+          state = remote.payload;
           renumberAllCycles();
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          cloudMeta.updatedAt = Number(data.updatedAt);
+          cloudMeta.updatedAt = Number(remote.updatedAt);
           cloudMeta.lastSyncedAt = Date.now();
           saveCloudMeta();
           render();
-          if (notify) showToast('Данные обновлены с Google Диска');
-        } else if (data && !data.payload && (state.current.workouts.length > 0 || state.history.length > 0)) {
-          isSyncing = false;
-          cloudMeta.pendingPush = true;
-          cloudMeta.updatedAt = Date.now();
-          saveCloudMeta();
-          await pushToCloud(notify);
-          return;
+          if (notify) showToast('Данные загружены с Google Диска');
         } else {
           cloudMeta.lastSyncedAt = Date.now();
           saveCloudMeta();
-          if (notify) showToast('Данные актуальны');
+          if (notify) showToast('Данные на Диске актуальны');
         }
       } catch (e) {
       } finally {
@@ -721,13 +921,14 @@
 
     window.addEventListener('online', () => {
       updateSyncBadge();
-      syncWithCloud(true);
+      syncWithDrive(true);
     });
     window.addEventListener('offline', () => updateSyncBadge());
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') syncWithCloud(false);
+      if (document.visibilityState === 'visible') syncWithDrive(false);
     });
 
+    // ==================== CORE STATE & DATES ====================
     function renumberAllCycles() {
       const count = state.history.length;
       for (let i = 0; i < count; i++) {
@@ -748,15 +949,12 @@
         current: {
           id: 'cycle_' + Date.now(),
           number: 1,
-          name: '',
           total: 10,
           workouts: []
         },
         history: [],
         ui: {
           currentOpen: true,
-          backdateOpen: false,
-          settingsOpen: false,
           historyOpen: true
         }
       };
@@ -766,10 +964,10 @@
       renumberAllCycles();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       cloudMeta.updatedAt = Date.now();
-      if (cloudMeta.scriptUrl) {
+      if (cloudMeta.connected) {
         cloudMeta.pendingPush = true;
         saveCloudMeta();
-        pushToCloud(false);
+        pushToDrive(false);
       }
     }
 
@@ -778,7 +976,7 @@
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(el._timer);
-      el._timer = setTimeout(() => el.classList.add('hidden'), 2600);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 2400);
     }
 
     function pad2(n) {
@@ -791,16 +989,28 @@
       return `${wd}, ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}.`;
     }
 
+    function formatGenitiveDate(iso) {
+      const d = new Date(iso);
+      return `${d.getDate()} ${MONTHS_GENITIVE[d.getMonth()]}`;
+    }
+
     function formatTime(iso) {
       const d = new Date(iso);
       return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
     }
 
-    function formatFullDateTime(d) {
-      return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    // Автоматический период дат для закрытого абонемента ("10 ноября - 13 декабря")
+    function getCycleDateRange(cycle) {
+      if (!cycle.workouts || cycle.workouts.length === 0) return 'Без тренировок';
+      const sorted = [...cycle.workouts].sort((a, b) => new Date(a.date) - new Date(b.date));
+      const firstStr = formatGenitiveDate(sorted[0].date);
+      if (sorted.length === 1) return firstStr;
+      const lastStr = formatGenitiveDate(sorted[sorted.length - 1].date);
+      return `${firstStr} - ${lastStr}`;
     }
 
-    function buildWheel(containerId, maxVal, wheelKey, typeKey) {
+    // ==================== TIME WHEEL ====================
+    function buildWheel(containerId, maxVal, typeKey) {
       const container = document.getElementById(containerId);
       container.innerHTML = '';
 
@@ -814,9 +1024,8 @@
         item.dataset.val = i;
         item.textContent = pad2(i);
         item.onclick = () => {
-          const currentVal = wheelKey === 'log' ? logWheelState[typeKey] : dtWheelState[typeKey];
-          if (currentVal === i) {
-            openManualTimeModal(wheelKey, typeKey);
+          if (wmWheelState[typeKey] === i) {
+            openManualTimeModal(typeKey);
           } else {
             scrollWheelTo(containerId, i, true);
           }
@@ -836,18 +1045,15 @@
         setTimeout(() => { wheelLock = false; }, 65);
 
         const dir = e.deltaY > 0 ? 1 : -1;
-        const cur = wheelKey === 'log' ? logWheelState[typeKey] : dtWheelState[typeKey];
-        const next = Math.max(0, Math.min(maxVal, cur + dir));
-        if (wheelKey === 'log') logWheelState[typeKey] = next;
-        else dtWheelState[typeKey] = next;
+        const next = Math.max(0, Math.min(maxVal, wmWheelState[typeKey] + dir));
+        wmWheelState[typeKey] = next;
         scrollWheelTo(containerId, next, true);
       }, { passive: false });
 
       container.addEventListener('scroll', () => {
         const idx = Math.round(container.scrollTop / 56);
         const clamped = Math.max(0, Math.min(maxVal, idx));
-        if (wheelKey === 'log') logWheelState[typeKey] = clamped;
-        else dtWheelState[typeKey] = clamped;
+        wmWheelState[typeKey] = clamped;
         highlightWheelItem(container, clamped);
       }, { passive: true });
     }
@@ -873,14 +1079,13 @@
       highlightWheelItem(container, val);
     }
 
-    function openManualTimeModal(wheelKey, typeKey) {
-      manualInputTarget = { wheel: wheelKey, type: typeKey };
-      const currentVal = wheelKey === 'log' ? logWheelState[typeKey] : dtWheelState[typeKey];
+    function openManualTimeModal(typeKey) {
+      manualInputTarget = typeKey;
       document.getElementById('manualTimeTitle').textContent = typeKey === 'hour' ? 'Введите часы (0–23)' : 'Введите минуты (0–59)';
       const inp = document.getElementById('manualTimeInput');
       inp.min = 0;
       inp.max = typeKey === 'hour' ? 23 : 59;
-      inp.value = pad2(currentVal);
+      inp.value = pad2(wmWheelState[typeKey]);
       document.getElementById('manualTimeModal').classList.remove('hidden');
       setTimeout(() => { inp.focus(); inp.select(); }, 50);
     }
@@ -891,21 +1096,17 @@
 
     function applyManualTime() {
       if (!manualInputTarget) return;
-      const max = manualInputTarget.type === 'hour' ? 23 : 59;
+      const max = manualInputTarget === 'hour' ? 23 : 59;
       let val = parseInt(document.getElementById('manualTimeInput').value, 10);
       if (isNaN(val)) val = 0;
       val = Math.max(0, Math.min(max, val));
 
-      if (manualInputTarget.wheel === 'log') {
-        logWheelState[manualInputTarget.type] = val;
-        scrollWheelTo(manualInputTarget.type === 'hour' ? 'logHourWheel' : 'logMinWheel', val, false);
-      } else {
-        dtWheelState[manualInputTarget.type] = val;
-        scrollWheelTo(manualInputTarget.type === 'hour' ? 'dtHourWheel' : 'dtMinWheel', val, false);
-      }
+      wmWheelState[manualInputTarget] = val;
+      scrollWheelTo(manualInputTarget === 'hour' ? 'wmHourWheel' : 'wmMinWheel', val, false);
       closeManualTimeModal();
     }
 
+    // ==================== RENDERING ====================
     function render() {
       renumberAllCycles();
       const now = new Date();
@@ -917,18 +1118,20 @@
       const left = Math.max(0, total - done);
 
       document.getElementById('currentCycleTitle').textContent = `АБОНЕМЕНТ №${cur.number}`;
-      const nameBadge = document.getElementById('currentCycleCustomName');
-      if (cur.name && cur.name.trim()) {
-        nameBadge.textContent = cur.name.trim();
-        nameBadge.classList.remove('hidden');
+
+      // Автоматическая плашка "начало - [дата первой тренировки]"
+      const startBadge = document.getElementById('currentCycleStartBadge');
+      if (cur.workouts.length > 0) {
+        const sorted = [...cur.workouts].sort((a, b) => new Date(a.date) - new Date(b.date));
+        startBadge.textContent = `начало - ${formatGenitiveDate(sorted[0].date)}`;
+        startBadge.classList.remove('hidden');
       } else {
-        nameBadge.classList.add('hidden');
+        startBadge.classList.add('hidden');
       }
 
       document.getElementById('remainingCount').textContent = left;
       document.getElementById('totalSubtext').textContent = `из ${total} в абонементе`;
-      document.getElementById('settingsTotalValue').textContent = total;
-      document.getElementById('btnHadWorkout').disabled = done >= total;
+      document.getElementById('btnAddWorkout').disabled = done >= total;
 
       const btnRestore = document.getElementById('btnRestorePrev');
       if (done === 0 && state.history.length > 0) {
@@ -944,7 +1147,6 @@
       renderHistory();
       applySectionToggles();
       updateSyncBadge();
-      document.getElementById('backdateDisplay').textContent = formatFullDateTime(backdateSelected);
     }
 
     function renderCirclesGrid() {
@@ -1009,6 +1211,13 @@
       }, 60);
     }
 
+    function getFirstLinePreview(comment) {
+      if (!comment) return '';
+      const lines = comment.split(/\r?\n/);
+      const first = lines[0].trim();
+      return lines.length > 1 ? `${first} …` : first;
+    }
+
     function renderCurrentWorkouts() {
       const sec = document.getElementById('currentWorkoutsSection');
       const body = document.getElementById('currentWorkoutsBody');
@@ -1024,15 +1233,17 @@
       body.innerHTML = '';
 
       workouts.forEach((w, idx) => {
+        const preview = getFirstLinePreview(w.comment);
         const row = document.createElement('div');
         row.id = `cur_w_${w.id}`;
         row.className = 'py-3 px-2 flex items-center justify-between gap-2';
         row.innerHTML = `
-          <div class="flex items-start gap-3 min-w-0">
+          <div onclick="${w.comment ? `openViewCommentModal('current', '${w.id}')` : `openEditWorkoutModal('current', '${w.id}')`}"
+            class="flex items-start gap-3 min-w-0 flex-1 cursor-pointer">
             <span class="text-xs font-bold text-[#8E95A2] w-4 pt-0.5">${idx + 1}</span>
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1">
               <div class="text-sm font-bold text-white">${formatShortDate(w.date)}</div>
-              ${w.comment ? `<div class="text-xs text-[#A3FF12]/90 truncate mt-0.5">${escapeHtml(w.comment)}</div>` : ''}
+              ${preview ? `<div class="text-xs text-[#A3FF12]/90 truncate mt-0.5">${escapeHtml(preview)}</div>` : ''}
             </div>
           </div>
           <div class="flex items-center gap-3 shrink-0">
@@ -1077,7 +1288,6 @@
               <div onclick="toggleExpandHistory('${cycle.id}')" class="min-w-0 flex-1 cursor-pointer">
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="text-sm font-extrabold text-white">Абонемент №${cycle.number}</span>
-                  ${cycle.name ? `<span class="text-[11px] px-2 py-0.5 rounded bg-[#0B0C0E] text-[#A3FF12] font-semibold">${escapeHtml(cycle.name)}</span>` : ''}
                 </div>
                 <div class="text-[11px] text-[#8E95A2] mt-0.5">${rangeText}</div>
               </div>
@@ -1088,7 +1298,7 @@
               <button onclick="openEditHistoryCycleModal('${cycle.id}')" title="Редактировать цикл" class="p-1.5 text-gray-400 hover:text-[#A3FF12]">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
               </button>
-              <button onclick="deleteHistoryCycle('${cycle.id}')" title="Удалить цикл" class="p-1.5 text-gray-400 hover:text-red-400">
+              <button onclick="askDeleteHistoryCycle('${cycle.id}')" title="Удалить цикл" class="p-1.5 text-gray-400 hover:text-red-400">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
               </button>
               <button onclick="toggleExpandHistory('${cycle.id}')" class="p-1 text-gray-400">
@@ -1100,36 +1310,31 @@
           ${isExpanded ? `
             <div class="px-4 pb-3 pt-1 border-t border-[#2A2F37] divide-y divide-[#2A2F37]/60">
               ${cycle.workouts.length === 0 ? '<div class="text-xs text-[#8E95A2] py-2">Нет записанных тренировок</div>' : ''}
-              ${cycle.workouts.map((w, i) => `
-                <div onclick="openEditWorkoutModal('${cycle.id}', '${w.id}')" class="py-2.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-white/5 px-1.5 rounded-lg">
-                  <div class="flex items-start gap-2.5 min-w-0">
-                    <span class="text-xs font-bold text-[#8E95A2] w-4">${i + 1}</span>
-                    <div class="min-w-0">
-                      <div class="text-xs font-bold text-gray-200">${formatShortDate(w.date)}</div>
-                      ${w.comment ? `<div class="text-[11px] text-[#A3FF12] truncate">${escapeHtml(w.comment)}</div>` : ''}
+              ${cycle.workouts.map((w, i) => {
+                const preview = getFirstLinePreview(w.comment);
+                return `
+                  <div class="py-2.5 flex items-center justify-between gap-2 px-1.5 rounded-lg hover:bg-white/5">
+                    <div onclick="${w.comment ? `openViewCommentModal('${cycle.id}', '${w.id}')` : `openEditWorkoutModal('${cycle.id}', '${w.id}')`}"
+                      class="flex items-start gap-2.5 min-w-0 flex-1 cursor-pointer">
+                      <span class="text-xs font-bold text-[#8E95A2] w-4">${i + 1}</span>
+                      <div class="min-w-0 flex-1">
+                        <div class="text-xs font-bold text-gray-200">${formatShortDate(w.date)}</div>
+                        ${preview ? `<div class="text-[11px] text-[#A3FF12] truncate">${escapeHtml(preview)}</div>` : ''}
+                      </div>
+                    </div>
+                    <div onclick="openEditWorkoutModal('${cycle.id}', '${w.id}')" class="flex items-center gap-2 shrink-0 cursor-pointer">
+                      <span class="text-xs font-semibold text-gray-300 tabular-nums">${formatTime(w.date)}</span>
+                      <span class="text-[11px] text-[#8E95A2]">✎</span>
                     </div>
                   </div>
-                  <div class="flex items-center gap-2 shrink-0">
-                    <span class="text-xs font-semibold text-gray-300 tabular-nums">${formatTime(w.date)}</span>
-                    <span class="text-[11px] text-[#8E95A2]">✎</span>
-                  </div>
-                </div>
-              `).join('')}
+                `;
+              }).join('')}
             </div>
           ` : ''}
         `;
 
         list.appendChild(item);
       });
-    }
-
-    function getCycleDateRange(cycle) {
-      if (!cycle.workouts || cycle.workouts.length === 0) return 'Без тренировок';
-      const sorted = [...cycle.workouts].sort((a, b) => new Date(a.date) - new Date(b.date));
-      const first = new Date(sorted[0].date);
-      const last = new Date(sorted[sorted.length - 1].date);
-      const daysDiff = Math.max(1, Math.round((last - first) / 86400000) + 1);
-      return `${first.getDate()} ${MONTHS_SHORT[first.getMonth()]}. – ${last.getDate()} ${MONTHS_SHORT[last.getMonth()]}. ${last.getFullYear()} г. · ${daysDiff} дн.`;
     }
 
     function toggleSection(key) {
@@ -1141,8 +1346,6 @@
     function applySectionToggles() {
       const map = [
         ['currentOpen', 'currentWorkoutsBody', 'chevronCurrent'],
-        ['backdateOpen', 'backdateBody', 'chevronBackdate'],
-        ['settingsOpen', 'settingsBody', 'chevronSettings'],
         ['historyOpen', 'historyBody', 'chevronHistory']
       ];
       map.forEach(([key, bodyId, chevId]) => {
@@ -1159,98 +1362,11 @@
       });
     }
 
-    function openLogModal() {
-      if (state.current.workouts.length >= state.current.total) return;
-      const now = new Date();
-      logWheelState = { hour: now.getHours(), min: now.getMinutes() };
-      document.getElementById('logCommentInput').value = '';
-      document.getElementById('logModal').classList.remove('hidden');
-      setTimeout(() => {
-        scrollWheelTo('logHourWheel', logWheelState.hour, false);
-        scrollWheelTo('logMinWheel', logWheelState.min, false);
-      }, 20);
-    }
-
-    function closeLogModal() {
-      document.getElementById('logModal').classList.add('hidden');
-    }
-
-    function confirmLogWorkout() {
-      const d = new Date();
-      d.setHours(logWheelState.hour, logWheelState.min, 0, 0);
-      const comment = document.getElementById('logCommentInput').value.trim();
-
-      state.current.workouts.push({
-        id: 'w_' + Date.now(),
-        date: d.toISOString(),
-        comment
-      });
-      state.current.workouts.sort((a, b) => new Date(a.date) - new Date(b.date));
-      saveState();
-      closeLogModal();
-      render();
-      showToast('Тренировка отмечена');
-    }
-
-    function openNewCycleModal() {
-      if (state.current.workouts.length === 0) {
-        showToast('Текущий абонемент ещё не начат');
-        return;
-      }
-      const nextNum = state.history.length + 2;
-      document.getElementById('newCycleAutoBadge').textContent = `АБОНЕМЕНТ №${nextNum}`;
-      document.getElementById('newCycleNameInput').value = '';
-      document.getElementById('newCycleTotalInput').value = state.current.total;
-      document.getElementById('newCycleModal').classList.remove('hidden');
-      setTimeout(() => document.getElementById('newCycleNameInput').focus(), 50);
-    }
-
-    function closeNewCycleModal() {
-      document.getElementById('newCycleModal').classList.add('hidden');
-    }
-
-    function confirmNewCycle() {
-      const name = document.getElementById('newCycleNameInput').value.trim();
-      let total = parseInt(document.getElementById('newCycleTotalInput').value, 10);
-      if (isNaN(total) || total < 1) total = state.current.total;
-      total = Math.min(60, total);
-
-      state.history.unshift({ ...state.current });
-      state.current = {
-        id: 'cycle_' + Date.now(),
-        number: state.history.length + 1,
-        name,
-        total,
-        workouts: []
-      };
-      saveState();
-      closeNewCycleModal();
-      render();
-      showToast(`Открыт Абонемент №${state.current.number}`);
-    }
-
-    function restorePreviousCycle() {
-      if (state.current.workouts.length > 0 || state.history.length === 0) return;
-      const prev = state.history.shift();
-      selectedHistoryIds.delete(prev.id);
-      state.current = prev;
-      saveState();
-      render();
-      showToast(`Абонемент №${prev.number} возвращён в текущий`);
-    }
-
-    function changeTotalWorkouts(delta) {
-      const minAllowed = Math.max(1, state.current.workouts.length);
-      const next = Math.max(minAllowed, Math.min(60, state.current.total + delta));
-      state.current.total = next;
-      saveState();
-      render();
-    }
-
+    // ==================== ADD / EDIT WORKOUT MODAL ====================
     function populateDateSelects(dateObj) {
-      const daySel = document.getElementById('dtDay');
-      const monthSel = document.getElementById('dtMonth');
-      const yearSel = document.getElementById('dtYear');
+      const daySel = document.getElementById('wmDay');
+      const monthSel = document.getElementById('wmMonth');
+      const yearSel = document.getElementById('wmYear');
 
       daySel.innerHTML = '';
       for (let d = 1; d <= 31; d++) {
@@ -1281,18 +1397,20 @@
       }
     }
 
-    function openDateTimePicker(mode) {
-      dtModalContext = { mode: 'backdate' };
-      document.getElementById('dtModalTitle').textContent = 'Дата и время тренировки';
-      document.getElementById('dtCommentWrap').classList.add('hidden');
-      document.getElementById('dtDeleteBtn').classList.add('hidden');
+    function openAddWorkoutModal() {
+      if (state.current.workouts.length >= state.current.total) return;
+      const now = new Date();
+      wmContext = { mode: 'add' };
+      document.getElementById('workoutModalTitle').textContent = 'Добавить тренировку';
+      document.getElementById('wmDeleteBtn').classList.add('hidden');
+      document.getElementById('wmCommentInput').value = '';
 
-      populateDateSelects(backdateSelected);
-      dtWheelState = { hour: backdateSelected.getHours(), min: backdateSelected.getMinutes() };
-      document.getElementById('dtModal').classList.remove('hidden');
+      populateDateSelects(now);
+      wmWheelState = { hour: now.getHours(), min: now.getMinutes() };
+      document.getElementById('workoutModal').classList.remove('hidden');
       setTimeout(() => {
-        scrollWheelTo('dtHourWheel', dtWheelState.hour, false);
-        scrollWheelTo('dtMinWheel', dtWheelState.min, false);
+        scrollWheelTo('wmHourWheel', wmWheelState.hour, false);
+        scrollWheelTo('wmMinWheel', wmWheelState.min, false);
       }, 20);
     }
 
@@ -1302,85 +1420,178 @@
       const w = cycle.workouts.find(item => item.id === workoutId);
       if (!w) return;
 
-      dtModalContext = { mode: 'edit', cycleId, workoutId };
+      wmContext = { mode: 'edit', cycleId, workoutId };
       const d = new Date(w.date);
-      document.getElementById('dtModalTitle').textContent = 'Редактировать тренировку';
-      document.getElementById('dtCommentWrap').classList.remove('hidden');
-      document.getElementById('dtCommentInput').value = w.comment || '';
-      document.getElementById('dtDeleteBtn').classList.remove('hidden');
+      document.getElementById('workoutModalTitle').textContent = 'Редактировать тренировку';
+      document.getElementById('wmDeleteBtn').classList.remove('hidden');
+      document.getElementById('wmCommentInput').value = w.comment || '';
 
       populateDateSelects(d);
-      dtWheelState = { hour: d.getHours(), min: d.getMinutes() };
-      document.getElementById('dtModal').classList.remove('hidden');
+      wmWheelState = { hour: d.getHours(), min: d.getMinutes() };
+      document.getElementById('workoutModal').classList.remove('hidden');
       setTimeout(() => {
-        scrollWheelTo('dtHourWheel', dtWheelState.hour, false);
-        scrollWheelTo('dtMinWheel', dtWheelState.min, false);
+        scrollWheelTo('wmHourWheel', wmWheelState.hour, false);
+        scrollWheelTo('wmMinWheel', wmWheelState.min, false);
       }, 20);
     }
 
-    function closeDtModal() {
-      document.getElementById('dtModal').classList.add('hidden');
+    function closeWorkoutModal() {
+      document.getElementById('workoutModal').classList.add('hidden');
     }
 
-    function confirmDtModal() {
-      const day = parseInt(document.getElementById('dtDay').value, 10);
-      const month = parseInt(document.getElementById('dtMonth').value, 10);
-      const year = parseInt(document.getElementById('dtYear').value, 10);
-      const chosen = new Date(year, month, day, dtWheelState.hour, dtWheelState.min, 0, 0);
+    function confirmWorkoutModal() {
+      const day = parseInt(document.getElementById('wmDay').value, 10);
+      const month = parseInt(document.getElementById('wmMonth').value, 10);
+      const year = parseInt(document.getElementById('wmYear').value, 10);
+      const chosen = new Date(year, month, day, wmWheelState.hour, wmWheelState.min, 0, 0);
+      const comment = document.getElementById('wmCommentInput').value.trim();
 
-      if (dtModalContext.mode === 'backdate') {
-        backdateSelected = chosen;
-        document.getElementById('backdateDisplay').textContent = formatFullDateTime(backdateSelected);
-      } else if (dtModalContext.mode === 'edit') {
-        const cycle = dtModalContext.cycleId === 'current' ? state.current : state.history.find(c => c.id === dtModalContext.cycleId);
+      if (wmContext.mode === 'add') {
+        state.current.workouts.push({
+          id: 'w_' + Date.now(),
+          date: chosen.toISOString(),
+          comment
+        });
+        state.current.workouts.sort((a, b) => new Date(a.date) - new Date(b.date));
+        saveState();
+        closeWorkoutModal();
+        render();
+        showToast('Тренировка добавлена');
+      } else if (wmContext.mode === 'edit') {
+        const cycle = wmContext.cycleId === 'current' ? state.current : state.history.find(c => c.id === wmContext.cycleId);
         if (cycle) {
-          const w = cycle.workouts.find(item => item.id === dtModalContext.workoutId);
+          const w = cycle.workouts.find(item => item.id === wmContext.workoutId);
           if (w) {
             w.date = chosen.toISOString();
-            w.comment = document.getElementById('dtCommentInput').value.trim();
+            w.comment = comment;
             cycle.workouts.sort((a, b) => new Date(a.date) - new Date(b.date));
             saveState();
+            closeWorkoutModal();
             render();
             showToast('Изменения сохранены');
           }
         }
       }
-      closeDtModal();
     }
 
-    function deleteEditingWorkout() {
-      if (!dtModalContext || dtModalContext.mode !== 'edit') return;
-      const cycle = dtModalContext.cycleId === 'current' ? state.current : state.history.find(c => c.id === dtModalContext.cycleId);
+    // ==================== VIEW FULL COMMENT MODAL ====================
+    function openViewCommentModal(cycleId, workoutId) {
+      const cycle = cycleId === 'current' ? state.current : state.history.find(c => c.id === cycleId);
       if (!cycle) return;
-      cycle.workouts = cycle.workouts.filter(w => w.id !== dtModalContext.workoutId);
-      saveState();
-      closeDtModal();
-      render();
-      showToast('Тренировка удалена');
+      const w = cycle.workouts.find(item => item.id === workoutId);
+      if (!w) return;
+
+      document.getElementById('vcDateBadge').textContent = `${formatShortDate(w.date)} · ${formatTime(w.date)}`;
+      document.getElementById('vcText').textContent = w.comment || '';
+      document.getElementById('vcEditBtn').onclick = () => {
+        closeViewCommentModal();
+        openEditWorkoutModal(cycleId, workoutId);
+      };
+      document.getElementById('viewCommentModal').classList.remove('hidden');
     }
 
-    function addBackdateWorkout() {
-      if (state.current.workouts.length >= state.current.total) {
-        showToast('Текущий абонемент заполнен');
+    function closeViewCommentModal() {
+      document.getElementById('viewCommentModal').classList.add('hidden');
+    }
+
+    // ==================== DELETE CONFIRMATION ====================
+    function openConfirmDeleteModal(title, desc, onConfirm) {
+      document.getElementById('confirmDeleteTitle').textContent = title;
+      document.getElementById('confirmDeleteDesc').textContent = desc;
+      pendingDeleteCallback = onConfirm;
+      document.getElementById('confirmDeleteActionBtn').onclick = () => {
+        closeConfirmDeleteModal();
+        if (pendingDeleteCallback) pendingDeleteCallback();
+      };
+      document.getElementById('confirmDeleteModal').classList.remove('hidden');
+    }
+
+    function closeConfirmDeleteModal() {
+      document.getElementById('confirmDeleteModal').classList.add('hidden');
+    }
+
+    function askDeleteWorkout() {
+      if (!wmContext || wmContext.mode !== 'edit') return;
+      const { cycleId, workoutId } = wmContext;
+      openConfirmDeleteModal(
+        'Удалить тренировку?',
+        'Запись о тренировке и комментарий будут удалены без возможности восстановления.',
+        () => {
+          const cycle = cycleId === 'current' ? state.current : state.history.find(c => c.id === cycleId);
+          if (!cycle) return;
+          cycle.workouts = cycle.workouts.filter(w => w.id !== workoutId);
+          saveState();
+          closeWorkoutModal();
+          render();
+          showToast('Тренировка удалена');
+        }
+      );
+    }
+
+    function askDeleteHistoryCycle(cycleId) {
+      const cycle = state.history.find(c => c.id === cycleId);
+      if (!cycle) return;
+      openConfirmDeleteModal(
+        `Удалить Абонемент №${cycle.number}?`,
+        'Весь абонемент и записанные в нём тренировки будут удалены из истории.',
+        () => {
+          state.history = state.history.filter(c => c.id !== cycleId);
+          selectedHistoryIds.delete(cycleId);
+          expandedHistoryIds.delete(cycleId);
+          saveState();
+          render();
+          showToast('Абонемент удалён');
+        }
+      );
+    }
+
+    // ==================== CYCLES MANAGEMENT ====================
+    function openNewCycleModal() {
+      if (state.current.workouts.length === 0) {
+        showToast('Текущий абонемент ещё не начат');
         return;
       }
-      const comment = document.getElementById('backdateComment').value.trim();
-      state.current.workouts.push({
-        id: 'w_' + Date.now(),
-        date: backdateSelected.toISOString(),
-        comment
-      });
-      state.current.workouts.sort((a, b) => new Date(a.date) - new Date(b.date));
-      document.getElementById('backdateComment').value = '';
+      const nextNum = state.history.length + 2;
+      document.getElementById('newCycleAutoBadge').textContent = `АБОНЕМЕНТ №${nextNum}`;
+      document.getElementById('newCycleTotalInput').value = state.current.total;
+      document.getElementById('newCycleModal').classList.remove('hidden');
+    }
+
+    function closeNewCycleModal() {
+      document.getElementById('newCycleModal').classList.add('hidden');
+    }
+
+    function confirmNewCycle() {
+      let total = parseInt(document.getElementById('newCycleTotalInput').value, 10);
+      if (isNaN(total) || total < 1) total = state.current.total;
+      total = Math.min(60, total);
+
+      state.history.unshift({ ...state.current });
+      state.current = {
+        id: 'cycle_' + Date.now(),
+        number: state.history.length + 1,
+        total,
+        workouts: []
+      };
+      saveState();
+      closeNewCycleModal();
+      render();
+      showToast(`Открыт Абонемент №${state.current.number}`);
+    }
+
+    function restorePreviousCycle() {
+      if (state.current.workouts.length > 0 || state.history.length === 0) return;
+      const prev = state.history.shift();
+      selectedHistoryIds.delete(prev.id);
+      state.current = prev;
       saveState();
       render();
-      showToast('Тренировка добавлена');
+      showToast(`Абонемент №${state.current.number} возвращён в текущий`);
     }
 
     function openEditCurrentCycleModal() {
       editingCycleTarget = 'current';
       document.getElementById('editCycleReadonlyNum').textContent = `АБОНЕМЕНТ №${state.current.number}`;
-      document.getElementById('editCycleName').value = state.current.name || '';
       document.getElementById('editCycleTotal').value = state.current.total;
       document.getElementById('btnAddWorkoutToHistoryCycle').classList.add('hidden');
       document.getElementById('editCycleModal').classList.remove('hidden');
@@ -1391,7 +1602,6 @@
       if (!cycle) return;
       editingCycleTarget = cycleId;
       document.getElementById('editCycleReadonlyNum').textContent = `АБОНЕМЕНТ №${cycle.number}`;
-      document.getElementById('editCycleName').value = cycle.name || '';
       document.getElementById('editCycleTotal').value = cycle.total;
       document.getElementById('btnAddWorkoutToHistoryCycle').classList.remove('hidden');
       document.getElementById('editCycleModal').classList.remove('hidden');
@@ -1406,7 +1616,6 @@
       if (!cycle) return;
 
       const total = parseInt(document.getElementById('editCycleTotal').value, 10);
-      cycle.name = document.getElementById('editCycleName').value.trim();
       if (!isNaN(total) && total >= Math.max(1, cycle.workouts.length)) {
         cycle.total = Math.min(60, total);
       }
@@ -1434,15 +1643,7 @@
       openEditWorkoutModal(cycle.id, newW.id);
     }
 
-    function deleteHistoryCycle(cycleId) {
-      state.history = state.history.filter(c => c.id !== cycleId);
-      selectedHistoryIds.delete(cycleId);
-      expandedHistoryIds.delete(cycleId);
-      saveState();
-      render();
-      showToast('Абонемент удалён');
-    }
-
+    // ==================== HISTORY SELECTION & EXPORT ====================
     function toggleExpandHistory(cycleId) {
       if (expandedHistoryIds.has(cycleId)) expandedHistoryIds.delete(cycleId);
       else expandedHistoryIds.add(cycleId);
@@ -1478,56 +1679,45 @@
       }
 
       const chosenCycles = state.history.filter(c => selectedHistoryIds.has(c.id));
-      const rows = [['Абонемент №', 'Название', 'Тренировка №', 'Дата', 'Время', 'Комментарий']];
+      const rows = [['Абонемент №', 'Период', 'Тренировка №', 'Дата', 'Время', 'Комментарий']];
       const textBlocks = [];
 
       chosenCycles.forEach(cycle => {
-        const titleLine = `Абонемент №${cycle.number}${cycle.name ? ` (${cycle.name})` : ''} — ${cycle.workouts.length}/${cycle.total}`;
+        const range = getCycleDateRange(cycle);
+        const titleLine = `Абонемент №${cycle.number} (${range}) — ${cycle.workouts.length}/${cycle.total}`;
         const lines = [titleLine];
 
         if (cycle.workouts.length === 0) {
-          rows.push([cycle.number, cycle.name || '', '-', '-', '-', 'Нет тренировок']);
+          rows.push([cycle.number, range, '-', '-', '-', 'Нет тренировок']);
           lines.push('  Нет записанных тренировок');
         } else {
           cycle.workouts.forEach((w, idx) => {
             const d = new Date(w.date);
             const dateStr = `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`;
             const timeStr = formatTime(w.date);
-            rows.push([cycle.number, cycle.name || '', idx + 1, dateStr, timeStr, w.comment || '']);
-            lines.push(`${idx + 1}. ${formatShortDate(w.date)} в ${timeStr}${w.comment ? ` — ${w.comment}` : ''}`);
+            rows.push([cycle.number, range, idx + 1, dateStr, timeStr, w.comment || '']);
+
+            let line = `${idx + 1}. ${formatShortDate(w.date)} в ${timeStr}`;
+            if (w.comment) {
+              const indented = w.comment.split(/\r?\n/).map((l, i) => i === 0 ? l : `     ${l}`).join('\n');
+              line += ` — ${indented}`;
+            }
+            lines.push(line);
           });
         }
         textBlocks.push(lines.join('\n'));
       });
 
       cachedExport.rows = rows;
-      cachedExport.tsv = rows.map(r => r.join('\t')).join('\n');
       cachedExport.messengerText = textBlocks.join('\n\n');
 
       document.getElementById('exportModalSubtitle').textContent = `Выбрано абонементов: ${chosenCycles.length}`;
-      switchExportPreview('text');
+      document.getElementById('exportPreviewArea').value = cachedExport.messengerText;
       document.getElementById('exportModal').classList.remove('hidden');
     }
 
     function closeExportModal() {
       document.getElementById('exportModal').classList.add('hidden');
-    }
-
-    function switchExportPreview(mode) {
-      cachedExport.mode = mode;
-      const tabText = document.getElementById('tabTextPreview');
-      const tabTable = document.getElementById('tabTablePreview');
-      const area = document.getElementById('exportPreviewArea');
-
-      if (mode === 'text') {
-        tabText.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1E2126] text-[#A3FF12] transition';
-        tabTable.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-[#8E95A2] hover:text-white transition';
-        area.value = cachedExport.messengerText;
-      } else {
-        tabTable.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1E2126] text-[#A3FF12] transition';
-        tabText.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-[#8E95A2] hover:text-white transition';
-        area.value = cachedExport.tsv;
-      }
     }
 
     function copyToClipboardSafe(text) {
@@ -1549,23 +1739,22 @@
       return ok;
     }
 
-    function copyCurrentExportPreview() {
-      const val = document.getElementById('exportPreviewArea').value;
-      copyToClipboardSafe(val);
-      showToast(cachedExport.mode === 'text' ? 'Текст скопирован для отправки' : 'Таблица скопирована');
+    function copyCoachText() {
+      copyToClipboardSafe(cachedExport.messengerText);
+      showToast('Текст скопирован для тренера');
     }
 
     async function downloadOrShareExcelFile() {
       const fileName = `Trax_History_${pad2(new Date().getDate())}_${pad2(new Date().getMonth() + 1)}.xlsx`;
 
       if (typeof XLSX === 'undefined') {
-        showToast('Библиотека Excel недоступна офлайн — используйте Google Таблицы');
+        showToast('Библиотека Excel недоступна офлайн');
         return;
       }
 
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.aoa_to_sheet(cachedExport.rows);
-      ws['!cols'] = [{ wch: 14 }, { wch: 22 }, { wch: 14 }, { wch: 12 }, { wch: 8 }, { wch: 30 }];
+      ws['!cols'] = [{ wch: 14 }, { wch: 24 }, { wch: 14 }, { wch: 12 }, { wch: 8 }, { wch: 34 }];
       XLSX.utils.book_append_sheet(wb, ws, 'Тренировки');
 
       try {
@@ -1600,26 +1789,20 @@
       }
     }
 
-    function exportToGoogleSheets() {
-      copyToClipboardSafe(cachedExport.tsv);
-      showToast('Таблица скопирована! Вставьте её в открывшуюся Google Таблицу');
-      setTimeout(() => {
-        window.open('https://docs.google.com/spreadsheets/create', '_blank');
-      }, 400);
-    }
-
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, s => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       }[s]));
     }
 
-    buildWheel('logHourWheel', 23, 'log', 'hour');
-    buildWheel('logMinWheel', 59, 'log', 'min');
-    buildWheel('dtHourWheel', 23, 'dt', 'hour');
-    buildWheel('dtMinWheel', 59, 'dt', 'min');
+    // ==================== INIT ====================
+    buildWheel('wmHourWheel', 23, 'hour');
+    buildWheel('wmMinWheel', 59, 'min');
     render();
-    syncWithCloud(false);
+    window.addEventListener('load', () => {
+      initGoogleTokenClient();
+      if (cloudMeta.connected) syncWithDrive(false);
+    });
   </script>
 </body>
 </html>
