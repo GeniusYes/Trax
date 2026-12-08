@@ -4,8 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Trax — Трекер тренировок</title>
-  <link rel="manifest" href="manifest.json" />
-  <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('service-worker.js'); }</script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
   <style>
@@ -45,19 +43,9 @@
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-    /* Барабан времени: строгая геометрия 3 x 56px = 168px */
-    .wheel-stage {
-      position: relative;
-      height: 168px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-    }
-
     .wheel-container {
       position: relative;
-      width: 84px;
+      width: 100%;
       height: 168px;
       overflow-y: scroll;
       scroll-snap-type: y mandatory;
@@ -68,7 +56,6 @@
     .wheel-item {
       width: 100%;
       height: 56px;
-      line-height: 56px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -84,8 +71,8 @@
     .wheel-highlight {
       position: absolute;
       top: 56px;
-      left: 16px;
-      right: 16px;
+      left: 12px;
+      right: 12px;
       height: 56px;
       border-top: 1px solid var(--accent-border);
       border-bottom: 1px solid var(--accent-border);
@@ -116,21 +103,28 @@
 
   <div class="max-w-md mx-auto px-4 pt-5 space-y-4">
     <!-- Шапка -->
-    <header class="flex items-center justify-between px-1">
+    <header class="flex items-center justify-between px-1 gap-2">
       <div class="flex items-center gap-2.5">
         <span class="w-3 h-3 rounded-full bg-[#A3FF12] inline-block shadow-[0_0_10px_#A3FF12]"></span>
         <h1 class="text-2xl font-extrabold tracking-tight text-white">Тренировки</h1>
       </div>
-      <div id="headerDate" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-[#15171A] border border-[#24282F] text-[#A3FF12]"></div>
+      <div class="flex items-center gap-2">
+        <button id="syncStatusBtn" onclick="openCloudSettingsModal()"
+          class="text-xs font-semibold px-2.5 py-1.5 rounded-full bg-[#15171A] border border-[#24282F] text-[#8E95A2] flex items-center gap-1.5 active:scale-95 transition">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-gray-500"></span>
+          <span id="syncLabel">Облако</span>
+        </button>
+        <div id="headerDate" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-[#15171A] border border-[#24282F] text-[#A3FF12]"></div>
+      </div>
     </header>
 
     <!-- Карточка текущего абонемента -->
     <section class="card p-5 space-y-5">
       <div class="flex items-start justify-between gap-2">
         <div>
-          <div class="flex items-center gap-2.5 flex-wrap">
+          <div class="flex items-center gap-2 flex-wrap">
             <span id="currentCycleTitle" class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">АБОНЕМЕНТ №1</span>
-            <span id="currentCycleStartBadge" class="text-xs font-semibold text-gray-200 bg-[#1E2126] border border-[#2A2F37] px-2.5 py-0.5 rounded-lg hidden"></span>
+            <span id="currentCycleCustomName" class="text-xs font-medium text-gray-300 bg-[#1E2126] px-2.5 py-0.5 rounded-md hidden"></span>
           </div>
           <div class="mt-2 flex items-baseline gap-3">
             <span id="remainingCount" class="text-5xl font-black tracking-tight text-white leading-none">10</span>
@@ -140,7 +134,7 @@
             </div>
           </div>
         </div>
-        <button onclick="openEditCurrentCycleModal()" title="Настроить количество тренировок"
+        <button onclick="openEditCurrentCycleModal()" title="Редактировать абонемент"
           class="p-2.5 rounded-xl bg-[#1E2126] border border-[#2A2F37] text-gray-300 hover:text-[#A3FF12] hover:border-[#A3FF12]/50 active:scale-95 transition">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
@@ -148,15 +142,14 @@
         </button>
       </div>
 
-      <!-- Сетка кружков (всегда 2 строки) -->
       <div id="circlesGrid" class="grid gap-2.5 justify-items-center items-center py-1"></div>
     </section>
 
     <!-- Главные кнопки действий -->
     <section class="space-y-2.5">
-      <button id="btnAddWorkout" onclick="openAddWorkoutModal()"
+      <button id="btnHadWorkout" onclick="openLogModal()"
         class="w-full py-4 rounded-2xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-base tracking-tight shadow-[0_6px_24px_rgba(163,255,18,0.22)] active:scale-[0.99] transition disabled:opacity-40 disabled:pointer-events-none">
-        Добавить тренировку
+        Была тренировка
       </button>
 
       <button onclick="openNewCycleModal()"
@@ -171,7 +164,7 @@
       </button>
     </section>
 
-    <!-- Раздел: ЭТОТ АБОНЕМЕНТ (сворачиваемый) -->
+    <!-- Раздел: ЭТОТ АБОНЕМЕНТ -->
     <section id="currentWorkoutsSection" class="card overflow-hidden hidden">
       <button onclick="toggleSection('currentOpen')" class="w-full px-5 py-4 flex items-center justify-between text-left">
         <span class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">Этот абонемент</span>
@@ -185,7 +178,62 @@
       <div id="currentWorkoutsBody" class="px-5 pb-4 border-t border-[#24282F]/70 divide-y divide-[#24282F]/60"></div>
     </section>
 
-    <!-- Раздел: ИСТОРИЯ (сворачиваемый) -->
+    <!-- Блок: Отметить задним числом + Настройки -->
+    <section class="card divide-y divide-[#24282F]">
+      <div>
+        <button onclick="toggleSection('backdateOpen')" class="w-full px-5 py-4 flex items-center justify-between text-left">
+          <span class="text-sm font-bold text-white">Отметить задним числом</span>
+          <svg id="chevronBackdate" class="w-4 h-4 text-gray-400 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+        <div id="backdateBody" class="hidden px-5 pb-5 space-y-3">
+          <button onclick="openDateTimePicker('backdate')"
+            class="w-full px-4 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] flex items-center justify-between text-sm font-semibold text-white hover:border-[#A3FF12]/60 transition">
+            <span id="backdateDisplay">Выберите дату и время</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A3FF12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+            </svg>
+          </button>
+
+          <input id="backdateComment" type="text" placeholder="Комментарий к тренировке"
+            class="w-full px-4 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-sm text-white placeholder-[#8E95A2] focus:outline-none focus:border-[#A3FF12]" />
+
+          <button onclick="addBackdateWorkout()"
+            class="w-full py-3 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm active:scale-[0.99] transition">
+            Добавить тренировку
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <button onclick="toggleSection('settingsOpen')" class="w-full px-5 py-4 flex items-center justify-between text-left">
+          <span class="text-sm font-bold text-white">Настройки абонемента</span>
+          <svg id="chevronSettings" class="w-4 h-4 text-gray-400 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+        <div id="settingsBody" class="hidden px-5 pb-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-[#8E95A2]">Количество тренировок</span>
+            <div class="flex items-center gap-3">
+              <button onclick="changeTotalWorkouts(-1)"
+                class="w-10 h-10 rounded-xl bg-[#1E2126] border border-[#2C313A] text-white font-bold text-lg flex items-center justify-center active:scale-95">−</button>
+              <span id="settingsTotalValue" class="w-8 text-center text-lg font-extrabold text-white">10</span>
+              <button onclick="changeTotalWorkouts(1)"
+                class="w-10 h-10 rounded-xl bg-[#1E2126] border border-[#2C313A] text-white font-bold text-lg flex items-center justify-center active:scale-95">+</button>
+            </div>
+          </div>
+          <button onclick="openCloudSettingsModal()"
+            class="w-full py-2.5 rounded-xl bg-[#1E2126] border border-[#2C313A] text-xs font-bold text-[#A3FF12] flex items-center justify-center gap-2">
+            <span>☁</span>
+            <span>Синхронизация с Google Диском</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Раздел: ИСТОРИЯ -->
     <section class="card overflow-hidden">
       <button onclick="toggleSection('historyOpen')" class="w-full px-5 py-4 flex items-center justify-between text-left">
         <div class="flex items-center gap-2.5">
@@ -214,51 +262,38 @@
     </section>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: Подтверждение удаления абонемента из истории -->
-  <div id="deleteConfirmModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-sm bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
-      <div class="flex items-start gap-3">
-        <div class="w-10 h-10 rounded-2xl bg-red-500/15 border border-red-500/35 text-red-400 flex items-center justify-center shrink-0">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>
-          </svg>
-        </div>
-        <div>
-          <h3 class="text-base font-extrabold text-white">Удалить абонемент?</h3>
-          <p id="deleteConfirmText" class="text-xs text-gray-300 mt-1.5 leading-relaxed">
-            Вы точно хотите удалить Абонемент №1?
-          </p>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2.5 pt-1">
-        <button onclick="closeDeleteConfirmModal()" class="py-3 rounded-xl bg-[#1E2126] text-gray-200 font-bold text-sm hover:bg-[#262A30]">
-          Отмена
-        </button>
-        <button onclick="confirmDeleteHistoryCycle()" class="py-3 rounded-xl bg-red-500 text-white font-extrabold text-sm hover:bg-red-600 active:scale-[0.99] transition">
-          Удалить
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- МОДАЛЬНОЕ ОКНО: Просмотр полного многострочного комментария -->
-  <div id="commentViewModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <!-- МОДАЛЬНОЕ ОКНО: Настройки облачной синхронизации -->
+  <div id="cloudModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
     <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <div>
-          <span id="commentViewDate" class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">ПТ, 27 НОЯ. · 00:05</span>
-          <h3 class="text-base font-extrabold text-white mt-0.5">Заметка к тренировке</h3>
+          <span class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">Google Диск</span>
+          <h3 class="text-base font-extrabold text-white mt-0.5">Облачная синхронизация</h3>
         </div>
-        <button onclick="closeCommentViewModal()" class="p-1.5 text-gray-400 hover:text-white text-lg leading-none">✕</button>
+        <button onclick="closeCloudSettingsModal()" class="p-1.5 text-gray-400 hover:text-white text-lg leading-none">✕</button>
       </div>
 
-      <div id="commentViewBody"
-        class="p-4 rounded-2xl bg-[#0B0C0E] border border-[#24282F] text-sm text-gray-100 whitespace-pre-wrap break-words max-h-64 overflow-y-auto leading-relaxed"></div>
+      <p class="text-xs text-[#8E95A2] leading-relaxed">
+        Вставьте URL веб-приложения Google Apps Script. Все изменения в офлайн-режиме сохраняются в очередь и автоматически улетают в Google Таблицу при появлении сети.
+      </p>
 
-      <div class="grid grid-cols-2 gap-2.5 pt-1">
-        <button onclick="closeCommentViewModal()" class="py-3 rounded-xl bg-[#1E2126] text-gray-300 font-bold text-sm">Закрыть</button>
-        <button id="commentViewEditBtn" class="py-3 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm">Редактировать</button>
+      <div>
+        <label class="block text-[11px] text-[#8E95A2] mb-1">URL скрипта (заканчивается на /exec)</label>
+        <input id="cloudUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+          class="w-full px-3.5 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-xs text-white placeholder-[#8E95A2] focus:outline-none focus:border-[#A3FF12]" />
+      </div>
+
+      <div id="cloudLastSyncInfo" class="text-[11px] text-[#8E95A2]">Статус: не настроено</div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="forcePullFromCloud()"
+          class="py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-gray-200 font-bold text-xs active:scale-95 transition">
+          Загрузить из облака
+        </button>
+        <button onclick="saveCloudUrlAndSync()"
+          class="py-3 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-xs active:scale-95 transition">
+          Сохранить и синхр.
+        </button>
       </div>
     </div>
   </div>
@@ -268,38 +303,69 @@
     <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <div>
-          <span id="newCycleAutoBadge" class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">АБОНЕМЕНТ №2</span>
+          <span id="newCycleAutoBadge" class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">АБОНЕМЕНТ №1</span>
           <h3 class="text-base font-extrabold text-white mt-0.5">Новый абонемент</h3>
         </div>
         <button onclick="closeNewCycleModal()" class="p-1.5 text-gray-400 hover:text-white text-lg leading-none">✕</button>
       </div>
 
-      <p class="text-xs text-[#8E95A2] leading-relaxed">
-        Текущий абонемент закроется и перейдёт в историю с датами первой и последней тренировки.
-      </p>
+      <div>
+        <label class="block text-[11px] text-[#8E95A2] mb-1">Название абонемента</label>
+        <input id="newCycleNameInput" type="text" placeholder="Например: Силовой цикл / Зал"
+          class="w-full px-3.5 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-sm text-white placeholder-[#8E95A2] focus:outline-none focus:border-[#A3FF12]" />
+      </div>
 
       <div>
-        <label class="block text-[11px] text-[#8E95A2] mb-1">Тренировок в новом абонементе</label>
+        <label class="block text-[11px] text-[#8E95A2] mb-1">Тренировок в абонементе</label>
         <input id="newCycleTotalInput" type="number" min="1" max="60" value="10"
           class="w-full px-3.5 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-sm font-bold text-white focus:outline-none focus:border-[#A3FF12]" />
       </div>
 
       <div class="grid grid-cols-2 gap-2.5 pt-1">
         <button onclick="closeNewCycleModal()" class="py-3.5 rounded-xl bg-[#1E2126] text-gray-300 font-bold text-sm">Отмена</button>
-        <button onclick="confirmNewCycle()" class="py-3.5 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm">Открыть</button>
+        <button onclick="confirmNewCycle()" class="py-3.5 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm">Создать</button>
       </div>
     </div>
   </div>
 
-  <!-- ЕДИНОЕ МОДАЛЬНОЕ ОКНО: Добавить / Редактировать тренировку -->
+  <!-- МОДАЛЬНОЕ ОКНО: Была тренировка -->
+  <div id="logModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">Время тренировки</h3>
+        <button onclick="closeLogModal()" class="p-1.5 text-gray-400 hover:text-white text-lg leading-none">✕</button>
+      </div>
+
+      <div class="relative bg-[#0B0C0E] border border-[#24282F] rounded-2xl p-2">
+        <div class="wheel-highlight"></div>
+        <div class="grid grid-cols-[minmax(0,1fr)_28px_minmax(0,1fr)] items-center">
+          <div id="logHourWheel" class="wheel-container no-scrollbar"></div>
+          <div class="text-2xl font-black text-[#A3FF12] text-center select-none">:</div>
+          <div id="logMinWheel" class="wheel-container no-scrollbar"></div>
+        </div>
+        <div class="text-center text-[11px] text-[#8E95A2] mt-1">Нажмите на число в центре, чтобы ввести вручную</div>
+      </div>
+
+      <input id="logCommentInput" type="text" placeholder="Комментарий к тренировке"
+        class="w-full px-4 py-3.5 rounded-xl bg-[#1E2126] border border-[#2C313A] text-sm text-white placeholder-[#8E95A2] focus:outline-none focus:border-[#A3FF12]" />
+
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button onclick="closeLogModal()"
+          class="py-3.5 rounded-xl bg-[#1E2126] text-gray-300 font-bold text-sm">Отмена</button>
+        <button onclick="confirmLogWorkout()"
+          class="py-3.5 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: Кастомный тёмный пикер даты и времени -->
   <div id="dtModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
     <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
-        <h3 id="dtModalTitle" class="text-base font-extrabold text-white">Добавить тренировку</h3>
+        <h3 id="dtModalTitle" class="text-base font-extrabold text-white">Дата и время</h3>
         <button onclick="closeDtModal()" class="p-1.5 text-gray-400 hover:text-white text-lg leading-none">✕</button>
       </div>
 
-      <!-- Выбор даты (по умолчанию текущая) -->
       <div class="grid grid-cols-3 gap-2">
         <div>
           <label class="block text-[11px] text-[#8E95A2] mb-1">День</label>
@@ -315,21 +381,19 @@
         </div>
       </div>
 
-      <!-- Идеально отцентрованный барабан времени -->
-      <div class="bg-[#0B0C0E] border border-[#24282F] rounded-2xl overflow-hidden pb-2">
-        <div class="wheel-stage">
-          <div class="wheel-highlight"></div>
+      <div class="relative bg-[#0B0C0E] border border-[#24282F] rounded-2xl p-2">
+        <div class="wheel-highlight"></div>
+        <div class="grid grid-cols-[minmax(0,1fr)_28px_minmax(0,1fr)] items-center">
           <div id="dtHourWheel" class="wheel-container no-scrollbar"></div>
-          <div class="h-[56px] flex items-center justify-center text-2xl font-black text-[#A3FF12] select-none">:</div>
+          <div class="text-2xl font-black text-[#A3FF12] text-center select-none">:</div>
           <div id="dtMinWheel" class="wheel-container no-scrollbar"></div>
         </div>
-        <div class="text-center text-[11px] text-[#8E95A2]">Нажмите на число в центре для ручного ввода</div>
+        <div class="text-center text-[11px] text-[#8E95A2] mt-1">Нажмите на число в центре для ручного ввода</div>
       </div>
 
-      <!-- Поле комментария -->
-      <div>
-        <textarea id="dtCommentInput" rows="3" placeholder="Комментарий к тренировке"
-          class="w-full px-4 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-sm text-white placeholder-[#8E95A2] focus:outline-none focus:border-[#A3FF12] resize-none"></textarea>
+      <div id="dtCommentWrap" class="hidden">
+        <input id="dtCommentInput" type="text" placeholder="Комментарий к тренировке"
+          class="w-full px-4 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-sm text-white placeholder-[#8E95A2] focus:outline-none focus:border-[#A3FF12]" />
       </div>
 
       <div class="flex items-center gap-2 pt-1">
@@ -337,8 +401,8 @@
           class="hidden px-4 py-3.5 rounded-xl bg-red-500/15 border border-red-500/40 text-red-400 font-bold text-sm">Удалить</button>
         <button onclick="closeDtModal()"
           class="flex-1 py-3.5 rounded-xl bg-[#1E2126] text-gray-300 font-bold text-sm">Отмена</button>
-        <button id="dtConfirmBtn" onclick="confirmDtModal()"
-          class="flex-1 py-3.5 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm">Сохранить</button>
+        <button onclick="confirmDtModal()"
+          class="flex-1 py-3.5 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm">Применить</button>
       </div>
     </div>
   </div>
@@ -362,9 +426,15 @@
       <div class="flex items-center justify-between">
         <div>
           <span id="editCycleReadonlyNum" class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">АБОНЕМЕНТ №1</span>
-          <h3 class="text-base font-extrabold text-white mt-0.5">Параметры абонемента</h3>
+          <h3 class="text-base font-extrabold text-white mt-0.5">Редактировать абонемент</h3>
         </div>
         <button onclick="closeEditCycleModal()" class="p-1.5 text-gray-400 hover:text-white text-lg leading-none">✕</button>
+      </div>
+
+      <div>
+        <label class="block text-[11px] text-[#8E95A2] mb-1">Название абонемента</label>
+        <input id="editCycleName" type="text" placeholder="Например: Масса / Зал"
+          class="w-full px-3.5 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-sm text-white placeholder-[#8E95A2] focus:outline-none focus:border-[#A3FF12]" />
       </div>
 
       <div>
@@ -385,7 +455,7 @@
     </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: Экспорт истории (Скачать Excel .xlsx + Текст для тренера) -->
+  <!-- МОДАЛЬНОЕ ОКНО: Универсальный экспорт -->
   <div id="exportModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
     <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
@@ -396,24 +466,39 @@
         <button onclick="closeExportModal()" class="p-1.5 text-gray-400 hover:text-white text-lg leading-none">✕</button>
       </div>
 
-      <button onclick="downloadOrShareExcelFile()"
-        class="w-full py-3.5 px-4 rounded-2xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition shadow-[0_4px_16px_rgba(163,255,18,0.22)]">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-        </svg>
-        <span>Скачать Excel (.xlsx)</span>
-      </button>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="downloadOrShareExcelFile()"
+          class="p-3.5 rounded-2xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-xs flex flex-col items-center justify-center gap-1.5 active:scale-[0.98] transition shadow-[0_4px_16px_rgba(163,255,18,0.2)]">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span>Скачать Excel (.xlsx)</span>
+        </button>
 
-      <div class="space-y-2 pt-1">
+        <button onclick="exportToGoogleSheets()"
+          class="p-3.5 rounded-2xl bg-[#1E2126] border border-[#2C313A] hover:border-[#A3FF12]/60 text-white font-bold text-xs flex flex-col items-center justify-center gap-1.5 active:scale-[0.98] transition">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A3FF12" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/>
+          </svg>
+          <span>В Google Таблицы</span>
+        </button>
+      </div>
+
+      <div class="space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">Для тренера (в мессенджер)</span>
-          <button onclick="copyMessengerText()"
-            class="px-3.5 py-1.5 rounded-xl bg-[#A3FF12]/15 border border-[#A3FF12]/50 text-[#A3FF12] text-xs font-bold active:scale-95 transition">
+          <div class="flex bg-[#0B0C0E] p-1 rounded-xl border border-[#24282F]">
+            <button id="tabTextPreview" onclick="switchExportPreview('text')"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1E2126] text-[#A3FF12] transition">Для тренера</button>
+            <button id="tabTablePreview" onclick="switchExportPreview('table')"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold text-[#8E95A2] hover:text-white transition">Таблица</button>
+          </div>
+          <button onclick="copyCurrentExportPreview()"
+            class="px-3 py-1.5 rounded-xl bg-[#A3FF12]/15 border border-[#A3FF12]/50 text-[#A3FF12] text-xs font-bold active:scale-95 transition">
             Копировать
           </button>
         </div>
 
-        <textarea id="exportPreviewArea" readonly rows="8"
+        <textarea id="exportPreviewArea" readonly rows="7"
           class="w-full p-3.5 rounded-2xl bg-[#0B0C0E] border border-[#24282F] text-xs text-gray-200 leading-relaxed focus:outline-none"></textarea>
       </div>
     </div>
@@ -423,23 +508,225 @@
   <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] hidden px-4 py-2.5 rounded-full bg-[#1E2126] border border-[#A3FF12]/60 text-white text-xs font-bold shadow-xl"></div>
 
   <script>
-    const STORAGE_KEY = 'trax_workout_tracker_v5';
+    const STORAGE_KEY = 'trax_workout_tracker_v4';
+    const CLOUD_META_KEY = 'trax_cloud_sync_meta_v1';
     const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-    const MONTHS_GENITIVE = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
     const MONTHS_FULL = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
     const WEEKDAYS_SHORT = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
 
     let state = loadState();
+    let cloudMeta = loadCloudMeta();
+    let isSyncing = false;
+
     let selectedHistoryIds = new Set();
     let expandedHistoryIds = new Set();
 
+    let logWheelState = { hour: 18, min: 0 };
     let dtWheelState = { hour: 18, min: 0 };
+    let backdateSelected = new Date();
     let dtModalContext = null;
     let manualInputTarget = null;
     let editingCycleTarget = null;
-    let pendingDeleteCycleId = null;
 
-    let cachedExport = { rows: [], messengerText: '' };
+    let cachedExport = { rows: [], tsv: '', messengerText: '', mode: 'text' };
+
+    // Регистрация Service Worker для 100% работы в авиарежиме
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    function loadCloudMeta() {
+      try {
+        const raw = localStorage.getItem(CLOUD_META_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return {
+        scriptUrl: '',
+        updatedAt: 0,
+        pendingPush: false,
+        lastSyncedAt: 0
+      };
+    }
+
+    function saveCloudMeta() {
+      localStorage.setItem(CLOUD_META_KEY, JSON.stringify(cloudMeta));
+      updateSyncBadge();
+    }
+
+    function updateSyncBadge() {
+      const dot = document.getElementById('syncDot');
+      const label = document.getElementById('syncLabel');
+      if (!dot || !label) return;
+
+      if (!cloudMeta.scriptUrl) {
+        dot.className = 'w-2 h-2 rounded-full bg-gray-500';
+        label.textContent = 'Облако';
+        return;
+      }
+
+      if (!navigator.onLine) {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        label.textContent = cloudMeta.pendingPush ? 'Офлайн (очередь)' : 'Офлайн';
+        return;
+      }
+
+      if (isSyncing) {
+        dot.className = 'w-2 h-2 rounded-full bg-[#A3FF12] animate-ping';
+        label.textContent = 'Синхр...';
+        return;
+      }
+
+      if (cloudMeta.pendingPush) {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        label.textContent = 'Ожидает';
+        return;
+      }
+
+      dot.className = 'w-2 h-2 rounded-full bg-[#A3FF12]';
+      label.textContent = 'Синхр. ✓';
+    }
+
+    function openCloudSettingsModal() {
+      document.getElementById('cloudUrlInput').value = cloudMeta.scriptUrl || '';
+      const info = document.getElementById('cloudLastSyncInfo');
+      if (cloudMeta.lastSyncedAt) {
+        const d = new Date(cloudMeta.lastSyncedAt);
+        info.textContent = `Последняя синхронизация: ${formatFullDateTime(d)}${cloudMeta.pendingPush ? ' (есть локальные изменения в очереди)' : ''}`;
+      } else {
+        info.textContent = cloudMeta.scriptUrl ? 'Ссылка задана, ожидается первая синхронизация' : 'Статус: не настроено';
+      }
+      document.getElementById('cloudModal').classList.remove('hidden');
+    }
+
+    function closeCloudSettingsModal() {
+      document.getElementById('cloudModal').classList.add('hidden');
+    }
+
+    async function saveCloudUrlAndSync() {
+      const url = document.getElementById('cloudUrlInput').value.trim();
+      cloudMeta.scriptUrl = url;
+      if (url) cloudMeta.pendingPush = true;
+      saveCloudMeta();
+      closeCloudSettingsModal();
+      if (url) {
+        await syncWithCloud(true);
+      } else {
+        showToast('Облачная синхронизация отключена');
+      }
+    }
+
+    async function forcePullFromCloud() {
+      const url = document.getElementById('cloudUrlInput').value.trim();
+      if (!url) {
+        showToast('Сначала вставьте URL скрипта');
+        return;
+      }
+      cloudMeta.scriptUrl = url;
+      cloudMeta.pendingPush = false;
+      saveCloudMeta();
+      closeCloudSettingsModal();
+      await pullFromCloud(true);
+    }
+
+    async function syncWithCloud(notify = false) {
+      if (!cloudMeta.scriptUrl || !navigator.onLine || isSyncing) {
+        updateSyncBadge();
+        return;
+      }
+      if (cloudMeta.pendingPush) {
+        await pushToCloud(notify);
+      } else {
+        await pullFromCloud(notify);
+      }
+    }
+
+    async function pushToCloud(notify = false) {
+      if (!cloudMeta.scriptUrl || !navigator.onLine || isSyncing) return;
+      isSyncing = true;
+      updateSyncBadge();
+
+      try {
+        const res = await fetch(cloudMeta.scriptUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            updatedAt: cloudMeta.updatedAt || Date.now(),
+            payload: state
+          })
+        });
+        const data = await res.json();
+
+        if (data.status === 'saved') {
+          cloudMeta.pendingPush = false;
+          cloudMeta.lastSyncedAt = Date.now();
+          saveCloudMeta();
+          if (notify) showToast('Синхронизировано с Google Таблицей');
+        } else if (data.status === 'outdated' && data.payload) {
+          state = data.payload;
+          renumberAllCycles();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          cloudMeta.updatedAt = data.updatedAt;
+          cloudMeta.pendingPush = false;
+          cloudMeta.lastSyncedAt = Date.now();
+          saveCloudMeta();
+          render();
+          if (notify) showToast('Загружена более свежая версия из облака');
+        }
+      } catch (e) {
+        // Оставляем pendingPush = true для следующей попытки
+      } finally {
+        isSyncing = false;
+        updateSyncBadge();
+      }
+    }
+
+    async function pullFromCloud(notify = false) {
+      if (!cloudMeta.scriptUrl || !navigator.onLine || isSyncing) return;
+      isSyncing = true;
+      updateSyncBadge();
+
+      try {
+        const res = await fetch(cloudMeta.scriptUrl);
+        const data = await res.json();
+
+        if (data && data.payload && Number(data.updatedAt) > (cloudMeta.updatedAt || 0)) {
+          state = data.payload;
+          renumberAllCycles();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          cloudMeta.updatedAt = Number(data.updatedAt);
+          cloudMeta.lastSyncedAt = Date.now();
+          saveCloudMeta();
+          render();
+          if (notify) showToast('Данные обновлены с Google Диска');
+        } else if (data && !data.payload && (state.current.workouts.length > 0 || state.history.length > 0)) {
+          isSyncing = false;
+          cloudMeta.pendingPush = true;
+          cloudMeta.updatedAt = Date.now();
+          saveCloudMeta();
+          await pushToCloud(notify);
+          return;
+        } else {
+          cloudMeta.lastSyncedAt = Date.now();
+          saveCloudMeta();
+          if (notify) showToast('Данные актуальны');
+        }
+      } catch (e) {
+      } finally {
+        isSyncing = false;
+        updateSyncBadge();
+      }
+    }
+
+    window.addEventListener('online', () => {
+      updateSyncBadge();
+      syncWithCloud(true);
+    });
+    window.addEventListener('offline', () => updateSyncBadge());
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') syncWithCloud(false);
+    });
 
     function renumberAllCycles() {
       const count = state.history.length;
@@ -451,7 +738,7 @@
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('trax_workout_tracker_v4');
+        const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && parsed.current) return parsed;
@@ -461,12 +748,15 @@
         current: {
           id: 'cycle_' + Date.now(),
           number: 1,
+          name: '',
           total: 10,
           workouts: []
         },
         history: [],
         ui: {
           currentOpen: true,
+          backdateOpen: false,
+          settingsOpen: false,
           historyOpen: true
         }
       };
@@ -475,6 +765,12 @@
     function saveState() {
       renumberAllCycles();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      cloudMeta.updatedAt = Date.now();
+      if (cloudMeta.scriptUrl) {
+        cloudMeta.pendingPush = true;
+        saveCloudMeta();
+        pushToCloud(false);
+      }
     }
 
     function showToast(msg) {
@@ -489,11 +785,6 @@
       return String(n).padStart(2, '0');
     }
 
-    function formatDateGenitive(iso) {
-      const d = new Date(iso);
-      return `${d.getDate()} ${MONTHS_GENITIVE[d.getMonth()]}`;
-    }
-
     function formatShortDate(iso) {
       const d = new Date(iso);
       const wd = WEEKDAYS_SHORT[d.getDay()];
@@ -505,22 +796,11 @@
       return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
     }
 
-    function getCyclePeriodLabel(cycle) {
-      if (!cycle.workouts || cycle.workouts.length === 0) return 'Без тренировок';
-      const sorted = [...cycle.workouts].sort((a, b) => new Date(a.date) - new Date(b.date));
-      const firstStr = formatDateGenitive(sorted[0].date);
-      const lastStr = formatDateGenitive(sorted[sorted.length - 1].date);
-      return firstStr === lastStr ? firstStr : `${firstStr} - ${lastStr}`;
+    function formatFullDateTime(d) {
+      return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
     }
 
-    function getFirstLinePreview(comment) {
-      if (!comment) return '';
-      const lines = comment.split(/\r?\n/);
-      const first = lines[0].trim();
-      return lines.length > 1 ? `${first} …` : first;
-    }
-
-    function buildWheel(containerId, maxVal, typeKey) {
+    function buildWheel(containerId, maxVal, wheelKey, typeKey) {
       const container = document.getElementById(containerId);
       container.innerHTML = '';
 
@@ -534,8 +814,9 @@
         item.dataset.val = i;
         item.textContent = pad2(i);
         item.onclick = () => {
-          if (dtWheelState[typeKey] === i) {
-            openManualTimeModal(typeKey);
+          const currentVal = wheelKey === 'log' ? logWheelState[typeKey] : dtWheelState[typeKey];
+          if (currentVal === i) {
+            openManualTimeModal(wheelKey, typeKey);
           } else {
             scrollWheelTo(containerId, i, true);
           }
@@ -555,15 +836,18 @@
         setTimeout(() => { wheelLock = false; }, 65);
 
         const dir = e.deltaY > 0 ? 1 : -1;
-        const next = Math.max(0, Math.min(maxVal, dtWheelState[typeKey] + dir));
-        dtWheelState[typeKey] = next;
+        const cur = wheelKey === 'log' ? logWheelState[typeKey] : dtWheelState[typeKey];
+        const next = Math.max(0, Math.min(maxVal, cur + dir));
+        if (wheelKey === 'log') logWheelState[typeKey] = next;
+        else dtWheelState[typeKey] = next;
         scrollWheelTo(containerId, next, true);
       }, { passive: false });
 
       container.addEventListener('scroll', () => {
         const idx = Math.round(container.scrollTop / 56);
         const clamped = Math.max(0, Math.min(maxVal, idx));
-        dtWheelState[typeKey] = clamped;
+        if (wheelKey === 'log') logWheelState[typeKey] = clamped;
+        else dtWheelState[typeKey] = clamped;
         highlightWheelItem(container, clamped);
       }, { passive: true });
     }
@@ -589,9 +873,9 @@
       highlightWheelItem(container, val);
     }
 
-    function openManualTimeModal(typeKey) {
-      manualInputTarget = typeKey;
-      const currentVal = dtWheelState[typeKey];
+    function openManualTimeModal(wheelKey, typeKey) {
+      manualInputTarget = { wheel: wheelKey, type: typeKey };
+      const currentVal = wheelKey === 'log' ? logWheelState[typeKey] : dtWheelState[typeKey];
       document.getElementById('manualTimeTitle').textContent = typeKey === 'hour' ? 'Введите часы (0–23)' : 'Введите минуты (0–59)';
       const inp = document.getElementById('manualTimeInput');
       inp.min = 0;
@@ -607,13 +891,18 @@
 
     function applyManualTime() {
       if (!manualInputTarget) return;
-      const max = manualInputTarget === 'hour' ? 23 : 59;
+      const max = manualInputTarget.type === 'hour' ? 23 : 59;
       let val = parseInt(document.getElementById('manualTimeInput').value, 10);
       if (isNaN(val)) val = 0;
       val = Math.max(0, Math.min(max, val));
 
-      dtWheelState[manualInputTarget] = val;
-      scrollWheelTo(manualInputTarget === 'hour' ? 'dtHourWheel' : 'dtMinWheel', val, false);
+      if (manualInputTarget.wheel === 'log') {
+        logWheelState[manualInputTarget.type] = val;
+        scrollWheelTo(manualInputTarget.type === 'hour' ? 'logHourWheel' : 'logMinWheel', val, false);
+      } else {
+        dtWheelState[manualInputTarget.type] = val;
+        scrollWheelTo(manualInputTarget.type === 'hour' ? 'dtHourWheel' : 'dtMinWheel', val, false);
+      }
       closeManualTimeModal();
     }
 
@@ -628,19 +917,18 @@
       const left = Math.max(0, total - done);
 
       document.getElementById('currentCycleTitle').textContent = `АБОНЕМЕНТ №${cur.number}`;
-
-      const startBadge = document.getElementById('currentCycleStartBadge');
-      if (done > 0) {
-        const sorted = [...cur.workouts].sort((a, b) => new Date(a.date) - new Date(b.date));
-        startBadge.textContent = `начало - ${formatDateGenitive(sorted[0].date)}`;
-        startBadge.classList.remove('hidden');
+      const nameBadge = document.getElementById('currentCycleCustomName');
+      if (cur.name && cur.name.trim()) {
+        nameBadge.textContent = cur.name.trim();
+        nameBadge.classList.remove('hidden');
       } else {
-        startBadge.classList.add('hidden');
+        nameBadge.classList.add('hidden');
       }
 
       document.getElementById('remainingCount').textContent = left;
       document.getElementById('totalSubtext').textContent = `из ${total} в абонементе`;
-      document.getElementById('btnAddWorkout').disabled = done >= total;
+      document.getElementById('settingsTotalValue').textContent = total;
+      document.getElementById('btnHadWorkout').disabled = done >= total;
 
       const btnRestore = document.getElementById('btnRestorePrev');
       if (done === 0 && state.history.length > 0) {
@@ -655,6 +943,8 @@
       renderCurrentWorkouts();
       renderHistory();
       applySectionToggles();
+      updateSyncBadge();
+      document.getElementById('backdateDisplay').textContent = formatFullDateTime(backdateSelected);
     }
 
     function renderCirclesGrid() {
@@ -719,25 +1009,6 @@
       }, 60);
     }
 
-    function openCommentViewModal(cycleId, workoutId) {
-      const cycle = cycleId === 'current' ? state.current : state.history.find(c => c.id === cycleId);
-      if (!cycle) return;
-      const w = cycle.workouts.find(item => item.id === workoutId);
-      if (!w || !w.comment) return;
-
-      document.getElementById('commentViewDate').textContent = `${formatShortDate(w.date).toUpperCase()} · ${formatTime(w.date)}`;
-      document.getElementById('commentViewBody').textContent = w.comment;
-      document.getElementById('commentViewEditBtn').onclick = () => {
-        closeCommentViewModal();
-        openEditWorkoutModal(cycleId, workoutId);
-      };
-      document.getElementById('commentViewModal').classList.remove('hidden');
-    }
-
-    function closeCommentViewModal() {
-      document.getElementById('commentViewModal').classList.add('hidden');
-    }
-
     function renderCurrentWorkouts() {
       const sec = document.getElementById('currentWorkoutsSection');
       const body = document.getElementById('currentWorkoutsBody');
@@ -753,16 +1024,15 @@
       body.innerHTML = '';
 
       workouts.forEach((w, idx) => {
-        const preview = getFirstLinePreview(w.comment);
         const row = document.createElement('div');
         row.id = `cur_w_${w.id}`;
         row.className = 'py-3 px-2 flex items-center justify-between gap-2';
         row.innerHTML = `
-          <div class="flex items-start gap-3 min-w-0 flex-1">
-            <span class="text-xs font-bold text-[#8E95A2] w-4 pt-0.5 shrink-0">${idx + 1}</span>
-            <div class="min-w-0 flex-1">
+          <div class="flex items-start gap-3 min-w-0">
+            <span class="text-xs font-bold text-[#8E95A2] w-4 pt-0.5">${idx + 1}</span>
+            <div class="min-w-0">
               <div class="text-sm font-bold text-white">${formatShortDate(w.date)}</div>
-              ${preview ? `<div onclick="openCommentViewModal('current', '${w.id}')" class="text-xs text-[#A3FF12]/90 truncate mt-0.5 cursor-pointer hover:underline">${escapeHtml(preview)}</div>` : ''}
+              ${w.comment ? `<div class="text-xs text-[#A3FF12]/90 truncate mt-0.5">${escapeHtml(w.comment)}</div>` : ''}
             </div>
           </div>
           <div class="flex items-center gap-3 shrink-0">
@@ -794,7 +1064,7 @@
       history.forEach(cycle => {
         const isExpanded = expandedHistoryIds.has(cycle.id);
         const isChecked = selectedHistoryIds.has(cycle.id);
-        const periodLabel = getCyclePeriodLabel(cycle);
+        const rangeText = getCycleDateRange(cycle);
 
         const item = document.createElement('div');
         item.className = 'rounded-2xl bg-[#1E2126]/70 border border-[#2A2F37] overflow-hidden';
@@ -805,10 +1075,11 @@
               <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSelectHistory('${cycle.id}')"
                 class="w-4 h-4 accent-[#A3FF12] rounded cursor-pointer shrink-0" />
               <div onclick="toggleExpandHistory('${cycle.id}')" class="min-w-0 flex-1 cursor-pointer">
-                <div class="text-sm font-extrabold text-white">Абонемент №${cycle.number}</div>
-                <div class="mt-1 inline-block text-[11px] px-2.5 py-0.5 rounded-md bg-[#0B0C0E] text-[#A3FF12] font-semibold">
-                  ${escapeHtml(periodLabel)}
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-sm font-extrabold text-white">Абонемент №${cycle.number}</span>
+                  ${cycle.name ? `<span class="text-[11px] px-2 py-0.5 rounded bg-[#0B0C0E] text-[#A3FF12] font-semibold">${escapeHtml(cycle.name)}</span>` : ''}
                 </div>
+                <div class="text-[11px] text-[#8E95A2] mt-0.5">${rangeText}</div>
               </div>
             </div>
 
@@ -817,7 +1088,7 @@
               <button onclick="openEditHistoryCycleModal('${cycle.id}')" title="Редактировать цикл" class="p-1.5 text-gray-400 hover:text-[#A3FF12]">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
               </button>
-              <button onclick="requestDeleteHistoryCycle('${cycle.id}')" title="Удалить цикл" class="p-1.5 text-gray-400 hover:text-red-400">
+              <button onclick="deleteHistoryCycle('${cycle.id}')" title="Удалить цикл" class="p-1.5 text-gray-400 hover:text-red-400">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
               </button>
               <button onclick="toggleExpandHistory('${cycle.id}')" class="p-1 text-gray-400">
@@ -829,30 +1100,36 @@
           ${isExpanded ? `
             <div class="px-4 pb-3 pt-1 border-t border-[#2A2F37] divide-y divide-[#2A2F37]/60">
               ${cycle.workouts.length === 0 ? '<div class="text-xs text-[#8E95A2] py-2">Нет записанных тренировок</div>' : ''}
-              ${cycle.workouts.map((w, i) => {
-                const preview = getFirstLinePreview(w.comment);
-                return `
-                  <div class="py-2.5 flex items-center justify-between gap-2 px-1.5 rounded-lg">
-                    <div class="flex items-start gap-2.5 min-w-0 flex-1">
-                      <span class="text-xs font-bold text-[#8E95A2] w-4 shrink-0">${i + 1}</span>
-                      <div class="min-w-0 flex-1">
-                        <div class="text-xs font-bold text-gray-200">${formatShortDate(w.date)}</div>
-                        ${preview ? `<div onclick="openCommentViewModal('${cycle.id}', '${w.id}')" class="text-[11px] text-[#A3FF12] truncate mt-0.5 cursor-pointer hover:underline">${escapeHtml(preview)}</div>` : ''}
-                      </div>
-                    </div>
-                    <div onclick="openEditWorkoutModal('${cycle.id}', '${w.id}')" class="flex items-center gap-2 shrink-0 cursor-pointer hover:text-[#A3FF12]">
-                      <span class="text-xs font-semibold text-gray-300 tabular-nums">${formatTime(w.date)}</span>
-                      <span class="text-[11px] text-[#8E95A2]">✎</span>
+              ${cycle.workouts.map((w, i) => `
+                <div onclick="openEditWorkoutModal('${cycle.id}', '${w.id}')" class="py-2.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-white/5 px-1.5 rounded-lg">
+                  <div class="flex items-start gap-2.5 min-w-0">
+                    <span class="text-xs font-bold text-[#8E95A2] w-4">${i + 1}</span>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-gray-200">${formatShortDate(w.date)}</div>
+                      ${w.comment ? `<div class="text-[11px] text-[#A3FF12] truncate">${escapeHtml(w.comment)}</div>` : ''}
                     </div>
                   </div>
-                `;
-              }).join('')}
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-xs font-semibold text-gray-300 tabular-nums">${formatTime(w.date)}</span>
+                    <span class="text-[11px] text-[#8E95A2]">✎</span>
+                  </div>
+                </div>
+              `).join('')}
             </div>
           ` : ''}
         `;
 
         list.appendChild(item);
       });
+    }
+
+    function getCycleDateRange(cycle) {
+      if (!cycle.workouts || cycle.workouts.length === 0) return 'Без тренировок';
+      const sorted = [...cycle.workouts].sort((a, b) => new Date(a.date) - new Date(b.date));
+      const first = new Date(sorted[0].date);
+      const last = new Date(sorted[sorted.length - 1].date);
+      const daysDiff = Math.max(1, Math.round((last - first) / 86400000) + 1);
+      return `${first.getDate()} ${MONTHS_SHORT[first.getMonth()]}. – ${last.getDate()} ${MONTHS_SHORT[last.getMonth()]}. ${last.getFullYear()} г. · ${daysDiff} дн.`;
     }
 
     function toggleSection(key) {
@@ -864,6 +1141,8 @@
     function applySectionToggles() {
       const map = [
         ['currentOpen', 'currentWorkoutsBody', 'chevronCurrent'],
+        ['backdateOpen', 'backdateBody', 'chevronBackdate'],
+        ['settingsOpen', 'settingsBody', 'chevronSettings'],
         ['historyOpen', 'historyBody', 'chevronHistory']
       ];
       map.forEach(([key, bodyId, chevId]) => {
@@ -880,6 +1159,39 @@
       });
     }
 
+    function openLogModal() {
+      if (state.current.workouts.length >= state.current.total) return;
+      const now = new Date();
+      logWheelState = { hour: now.getHours(), min: now.getMinutes() };
+      document.getElementById('logCommentInput').value = '';
+      document.getElementById('logModal').classList.remove('hidden');
+      setTimeout(() => {
+        scrollWheelTo('logHourWheel', logWheelState.hour, false);
+        scrollWheelTo('logMinWheel', logWheelState.min, false);
+      }, 20);
+    }
+
+    function closeLogModal() {
+      document.getElementById('logModal').classList.add('hidden');
+    }
+
+    function confirmLogWorkout() {
+      const d = new Date();
+      d.setHours(logWheelState.hour, logWheelState.min, 0, 0);
+      const comment = document.getElementById('logCommentInput').value.trim();
+
+      state.current.workouts.push({
+        id: 'w_' + Date.now(),
+        date: d.toISOString(),
+        comment
+      });
+      state.current.workouts.sort((a, b) => new Date(a.date) - new Date(b.date));
+      saveState();
+      closeLogModal();
+      render();
+      showToast('Тренировка отмечена');
+    }
+
     function openNewCycleModal() {
       if (state.current.workouts.length === 0) {
         showToast('Текущий абонемент ещё не начат');
@@ -887,8 +1199,10 @@
       }
       const nextNum = state.history.length + 2;
       document.getElementById('newCycleAutoBadge').textContent = `АБОНЕМЕНТ №${nextNum}`;
+      document.getElementById('newCycleNameInput').value = '';
       document.getElementById('newCycleTotalInput').value = state.current.total;
       document.getElementById('newCycleModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('newCycleNameInput').focus(), 50);
     }
 
     function closeNewCycleModal() {
@@ -896,6 +1210,7 @@
     }
 
     function confirmNewCycle() {
+      const name = document.getElementById('newCycleNameInput').value.trim();
       let total = parseInt(document.getElementById('newCycleTotalInput').value, 10);
       if (isNaN(total) || total < 1) total = state.current.total;
       total = Math.min(60, total);
@@ -904,6 +1219,7 @@
       state.current = {
         id: 'cycle_' + Date.now(),
         number: state.history.length + 1,
+        name,
         total,
         workouts: []
       };
@@ -920,7 +1236,15 @@
       state.current = prev;
       saveState();
       render();
-      showToast(`Абонемент №${state.current.number} возвращён в текущий`);
+      showToast(`Абонемент №${prev.number} возвращён в текущий`);
+    }
+
+    function changeTotalWorkouts(delta) {
+      const minAllowed = Math.max(1, state.current.workouts.length);
+      const next = Math.max(minAllowed, Math.min(60, state.current.total + delta));
+      state.current.total = next;
+      saveState();
+      render();
     }
 
     function populateDateSelects(dateObj) {
@@ -957,17 +1281,14 @@
       }
     }
 
-    function openAddWorkoutModal() {
-      if (state.current.workouts.length >= state.current.total) return;
-      const now = new Date();
-      dtModalContext = { mode: 'add' };
-      document.getElementById('dtModalTitle').textContent = 'Добавить тренировку';
-      document.getElementById('dtCommentInput').value = '';
+    function openDateTimePicker(mode) {
+      dtModalContext = { mode: 'backdate' };
+      document.getElementById('dtModalTitle').textContent = 'Дата и время тренировки';
+      document.getElementById('dtCommentWrap').classList.add('hidden');
       document.getElementById('dtDeleteBtn').classList.add('hidden');
-      document.getElementById('dtConfirmBtn').textContent = 'Сохранить';
 
-      populateDateSelects(now);
-      dtWheelState = { hour: now.getHours(), min: now.getMinutes() };
+      populateDateSelects(backdateSelected);
+      dtWheelState = { hour: backdateSelected.getHours(), min: backdateSelected.getMinutes() };
       document.getElementById('dtModal').classList.remove('hidden');
       setTimeout(() => {
         scrollWheelTo('dtHourWheel', dtWheelState.hour, false);
@@ -984,9 +1305,9 @@
       dtModalContext = { mode: 'edit', cycleId, workoutId };
       const d = new Date(w.date);
       document.getElementById('dtModalTitle').textContent = 'Редактировать тренировку';
+      document.getElementById('dtCommentWrap').classList.remove('hidden');
       document.getElementById('dtCommentInput').value = w.comment || '';
       document.getElementById('dtDeleteBtn').classList.remove('hidden');
-      document.getElementById('dtConfirmBtn').textContent = 'Применить';
 
       populateDateSelects(d);
       dtWheelState = { hour: d.getHours(), min: d.getMinutes() };
@@ -1006,25 +1327,17 @@
       const month = parseInt(document.getElementById('dtMonth').value, 10);
       const year = parseInt(document.getElementById('dtYear').value, 10);
       const chosen = new Date(year, month, day, dtWheelState.hour, dtWheelState.min, 0, 0);
-      const comment = document.getElementById('dtCommentInput').value.trim();
 
-      if (dtModalContext.mode === 'add') {
-        state.current.workouts.push({
-          id: 'w_' + Date.now(),
-          date: chosen.toISOString(),
-          comment
-        });
-        state.current.workouts.sort((a, b) => new Date(a.date) - new Date(b.date));
-        saveState();
-        render();
-        showToast('Тренировка добавлена');
+      if (dtModalContext.mode === 'backdate') {
+        backdateSelected = chosen;
+        document.getElementById('backdateDisplay').textContent = formatFullDateTime(backdateSelected);
       } else if (dtModalContext.mode === 'edit') {
         const cycle = dtModalContext.cycleId === 'current' ? state.current : state.history.find(c => c.id === dtModalContext.cycleId);
         if (cycle) {
           const w = cycle.workouts.find(item => item.id === dtModalContext.workoutId);
           if (w) {
             w.date = chosen.toISOString();
-            w.comment = comment;
+            w.comment = document.getElementById('dtCommentInput').value.trim();
             cycle.workouts.sort((a, b) => new Date(a.date) - new Date(b.date));
             saveState();
             render();
@@ -1046,9 +1359,28 @@
       showToast('Тренировка удалена');
     }
 
+    function addBackdateWorkout() {
+      if (state.current.workouts.length >= state.current.total) {
+        showToast('Текущий абонемент заполнен');
+        return;
+      }
+      const comment = document.getElementById('backdateComment').value.trim();
+      state.current.workouts.push({
+        id: 'w_' + Date.now(),
+        date: backdateSelected.toISOString(),
+        comment
+      });
+      state.current.workouts.sort((a, b) => new Date(a.date) - new Date(b.date));
+      document.getElementById('backdateComment').value = '';
+      saveState();
+      render();
+      showToast('Тренировка добавлена');
+    }
+
     function openEditCurrentCycleModal() {
       editingCycleTarget = 'current';
       document.getElementById('editCycleReadonlyNum').textContent = `АБОНЕМЕНТ №${state.current.number}`;
+      document.getElementById('editCycleName').value = state.current.name || '';
       document.getElementById('editCycleTotal').value = state.current.total;
       document.getElementById('btnAddWorkoutToHistoryCycle').classList.add('hidden');
       document.getElementById('editCycleModal').classList.remove('hidden');
@@ -1059,6 +1391,7 @@
       if (!cycle) return;
       editingCycleTarget = cycleId;
       document.getElementById('editCycleReadonlyNum').textContent = `АБОНЕМЕНТ №${cycle.number}`;
+      document.getElementById('editCycleName').value = cycle.name || '';
       document.getElementById('editCycleTotal').value = cycle.total;
       document.getElementById('btnAddWorkoutToHistoryCycle').classList.remove('hidden');
       document.getElementById('editCycleModal').classList.remove('hidden');
@@ -1073,6 +1406,7 @@
       if (!cycle) return;
 
       const total = parseInt(document.getElementById('editCycleTotal').value, 10);
+      cycle.name = document.getElementById('editCycleName').value.trim();
       if (!isNaN(total) && total >= Math.max(1, cycle.workouts.length)) {
         cycle.total = Math.min(60, total);
       }
@@ -1100,29 +1434,10 @@
       openEditWorkoutModal(cycle.id, newW.id);
     }
 
-    // Запрос подтверждения перед удалением абонемента из истории
-    function requestDeleteHistoryCycle(cycleId) {
-      const cycle = state.history.find(c => c.id === cycleId);
-      if (!cycle) return;
-      pendingDeleteCycleId = cycleId;
-      const period = getCyclePeriodLabel(cycle);
-      document.getElementById('deleteConfirmText').textContent =
-        `Вы точно хотите удалить Абонемент №${cycle.number} (${period})? Это действие нельзя отменить.`;
-      document.getElementById('deleteConfirmModal').classList.remove('hidden');
-    }
-
-    function closeDeleteConfirmModal() {
-      pendingDeleteCycleId = null;
-      document.getElementById('deleteConfirmModal').classList.add('hidden');
-    }
-
-    function confirmDeleteHistoryCycle() {
-      if (!pendingDeleteCycleId) return;
-      const cycleId = pendingDeleteCycleId;
+    function deleteHistoryCycle(cycleId) {
       state.history = state.history.filter(c => c.id !== cycleId);
       selectedHistoryIds.delete(cycleId);
       expandedHistoryIds.delete(cycleId);
-      closeDeleteConfirmModal();
       saveState();
       render();
       showToast('Абонемент удалён');
@@ -1163,48 +1478,56 @@
       }
 
       const chosenCycles = state.history.filter(c => selectedHistoryIds.has(c.id));
-      const rows = [['Абонемент №', 'Период', 'Тренировка №', 'Дата', 'Время', 'Комментарий']];
+      const rows = [['Абонемент №', 'Название', 'Тренировка №', 'Дата', 'Время', 'Комментарий']];
       const textBlocks = [];
 
       chosenCycles.forEach(cycle => {
-        const period = getCyclePeriodLabel(cycle);
-        const titleLine = `Абонемент №${cycle.number} (${period}) — ${cycle.workouts.length}/${cycle.total}`;
+        const titleLine = `Абонемент №${cycle.number}${cycle.name ? ` (${cycle.name})` : ''} — ${cycle.workouts.length}/${cycle.total}`;
         const lines = [titleLine];
 
         if (cycle.workouts.length === 0) {
-          rows.push([cycle.number, period, '-', '-', '-', 'Нет тренировок']);
+          rows.push([cycle.number, cycle.name || '', '-', '-', '-', 'Нет тренировок']);
           lines.push('  Нет записанных тренировок');
         } else {
           cycle.workouts.forEach((w, idx) => {
             const d = new Date(w.date);
             const dateStr = `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`;
             const timeStr = formatTime(w.date);
-            rows.push([cycle.number, period, idx + 1, dateStr, timeStr, w.comment || '']);
-
-            if (w.comment) {
-              const formattedComment = w.comment
-                .split(/\r?\n/)
-                .map((l, li) => (li === 0 ? l : `   ${l}`))
-                .join('\n');
-              lines.push(`${idx + 1}. ${formatShortDate(w.date)} в ${timeStr} — ${formattedComment}`);
-            } else {
-              lines.push(`${idx + 1}. ${formatShortDate(w.date)} в ${timeStr}`);
-            }
+            rows.push([cycle.number, cycle.name || '', idx + 1, dateStr, timeStr, w.comment || '']);
+            lines.push(`${idx + 1}. ${formatShortDate(w.date)} в ${timeStr}${w.comment ? ` — ${w.comment}` : ''}`);
           });
         }
         textBlocks.push(lines.join('\n'));
       });
 
       cachedExport.rows = rows;
+      cachedExport.tsv = rows.map(r => r.join('\t')).join('\n');
       cachedExport.messengerText = textBlocks.join('\n\n');
 
       document.getElementById('exportModalSubtitle').textContent = `Выбрано абонементов: ${chosenCycles.length}`;
-      document.getElementById('exportPreviewArea').value = cachedExport.messengerText;
+      switchExportPreview('text');
       document.getElementById('exportModal').classList.remove('hidden');
     }
 
     function closeExportModal() {
       document.getElementById('exportModal').classList.add('hidden');
+    }
+
+    function switchExportPreview(mode) {
+      cachedExport.mode = mode;
+      const tabText = document.getElementById('tabTextPreview');
+      const tabTable = document.getElementById('tabTablePreview');
+      const area = document.getElementById('exportPreviewArea');
+
+      if (mode === 'text') {
+        tabText.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1E2126] text-[#A3FF12] transition';
+        tabTable.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-[#8E95A2] hover:text-white transition';
+        area.value = cachedExport.messengerText;
+      } else {
+        tabTable.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1E2126] text-[#A3FF12] transition';
+        tabText.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-[#8E95A2] hover:text-white transition';
+        area.value = cachedExport.tsv;
+      }
     }
 
     function copyToClipboardSafe(text) {
@@ -1226,23 +1549,23 @@
       return ok;
     }
 
-    function copyMessengerText() {
+    function copyCurrentExportPreview() {
       const val = document.getElementById('exportPreviewArea').value;
       copyToClipboardSafe(val);
-      showToast('Текст скопирован для отправки тренеру');
+      showToast(cachedExport.mode === 'text' ? 'Текст скопирован для отправки' : 'Таблица скопирована');
     }
 
     async function downloadOrShareExcelFile() {
       const fileName = `Trax_History_${pad2(new Date().getDate())}_${pad2(new Date().getMonth() + 1)}.xlsx`;
 
       if (typeof XLSX === 'undefined') {
-        showToast('Библиотека Excel недоступна без интернета');
+        showToast('Библиотека Excel недоступна офлайн — используйте Google Таблицы');
         return;
       }
 
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.aoa_to_sheet(cachedExport.rows);
-      ws['!cols'] = [{ wch: 14 }, { wch: 24 }, { wch: 14 }, { wch: 12 }, { wch: 8 }, { wch: 35 }];
+      ws['!cols'] = [{ wch: 14 }, { wch: 22 }, { wch: 14 }, { wch: 12 }, { wch: 8 }, { wch: 30 }];
       XLSX.utils.book_append_sheet(wb, ws, 'Тренировки');
 
       try {
@@ -1277,39 +1600,26 @@
       }
     }
 
+    function exportToGoogleSheets() {
+      copyToClipboardSafe(cachedExport.tsv);
+      showToast('Таблица скопирована! Вставьте её в открывшуюся Google Таблицу');
+      setTimeout(() => {
+        window.open('https://docs.google.com/spreadsheets/create', '_blank');
+      }, 400);
+    }
+
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, s => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       }[s]));
     }
 
-    // Горячие клавиши для удобной работы с ПК
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        if (!document.getElementById('manualTimeModal').classList.contains('hidden')) {
-          closeManualTimeModal();
-          return;
-        }
-        closeDeleteConfirmModal();
-        closeCommentViewModal();
-        closeNewCycleModal();
-        closeDtModal();
-        closeEditCycleModal();
-        closeExportModal();
-      } else if (e.key === 'Enter') {
-        if (!document.getElementById('manualTimeModal').classList.contains('hidden')) {
-          e.preventDefault();
-          applyManualTime();
-        } else if (!document.getElementById('deleteConfirmModal').classList.contains('hidden')) {
-          e.preventDefault();
-          confirmDeleteHistoryCycle();
-        }
-      }
-    });
-
-    buildWheel('dtHourWheel', 23, 'hour');
-    buildWheel('dtMinWheel', 59, 'min');
+    buildWheel('logHourWheel', 23, 'log', 'hour');
+    buildWheel('logMinWheel', 59, 'log', 'min');
+    buildWheel('dtHourWheel', 23, 'dt', 'hour');
+    buildWheel('dtMinWheel', 59, 'dt', 'min');
     render();
+    syncWithCloud(false);
   </script>
 </body>
 </html>
