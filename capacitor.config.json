@@ -2,10 +2,7 @@
   "appId": "com.trax.workout",
   "appName": "Trax",
   "webDir": "www",
-  "server": {
-    "url": "https://geniusyes.github.io/Trax/",
-    "cleartext": true
-  },
+  "bundledWebRuntime": false,
   "android": {
     "backgroundColor": "#0B0C0E"
   },
@@ -16,7 +13,6 @@
         "email",
         "https://www.googleapis.com/auth/drive.file"
       ],
-      "androidClientId": "40855097002-0kph585guqqtpodbssng0gh18aj7d9if.apps.googleusercontent.com",
       "serverClientId": "40855097002-9cjvld1k8m0pr392tv7t2of63f6n4ehi.apps.googleusercontent.com",
       "forceCodeForRefreshToken": true
     }
