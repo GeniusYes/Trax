@@ -39,7 +39,10 @@ jobs:
           ./gradlew assembleDebug
 
       - name: Show Debug SHA-1
-        run: keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep SHA1
+        run: |
+          KEYSTORE_PATH=$(find ~ /root /home -name "debug.keystore" 2>/dev/null | head -n 1)
+          echo "Keystore path: $KEYSTORE_PATH"
+          keytool -list -v -keystore "$KEYSTORE_PATH" -alias androiddebugkey -storepass android -keypass android
 
       - name: Upload Trax.apk
         uses: actions/upload-artifact@v4
