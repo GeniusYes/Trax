@@ -34,9 +34,9 @@ jobs:
 
       - name: Register GoogleAuth plugin in MainActivity
         run: |
-          MAIN_ACT=\$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
-          echo "Patching \$MAIN_ACT"
-          python3 -c '
+          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
+          echo "Patching $MAIN_ACT"
+          python3 - "$MAIN_ACT" << 'EOF'
           import sys
           p = sys.argv[1]
           with open(p, "r") as f:
@@ -52,7 +52,7 @@ jobs:
               )
               with open(p, "w") as f:
                   f.write(code)
-          ' "\$MAIN_ACT"
+          EOF
 
       - name: Build Debug APK
         run: |
