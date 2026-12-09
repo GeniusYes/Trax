@@ -219,7 +219,7 @@
     </section>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: Добавить / Редактировать тренировку (единое окно с датой, барабаном и многострочным комментарием) -->
+  <!-- МОДАЛЬНОЕ ОКНО: Добавить / Редактировать тренировку -->
   <div id="workoutModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
     <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
@@ -227,7 +227,6 @@
         <button onclick="closeWorkoutModal()" class="p-1.5 text-gray-400 hover:text-white text-lg leading-none">✕</button>
       </div>
 
-      <!-- Выбор даты (по умолчанию сегодняшняя, можно выбрать любую прошлую) -->
       <div class="grid grid-cols-3 gap-2">
         <div>
           <label class="block text-[11px] text-[#8E95A2] mb-1">День</label>
@@ -243,7 +242,6 @@
         </div>
       </div>
 
-      <!-- Барабан времени (строгая геометрия без смещения) -->
       <div class="space-y-1">
         <div class="wheel-wrapper">
           <div class="wheel-highlight"></div>
@@ -256,7 +254,6 @@
         <div class="text-center text-[11px] text-[#8E95A2]">Нажмите на число в центре для ручного ввода</div>
       </div>
 
-      <!-- Многострочный комментарий -->
       <textarea id="wmCommentInput" rows="3" placeholder="Комментарий к тренировке"
         class="w-full px-4 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-sm text-white placeholder-[#8E95A2] focus:outline-none focus:border-[#A3FF12] resize-none leading-relaxed"></textarea>
 
@@ -291,7 +288,7 @@
     </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: Подтверждение удаления (цикла или тренировки) -->
+  <!-- МОДАЛЬНОЕ ОКНО: Подтверждение удаления -->
   <div id="confirmDeleteModal" class="fixed inset-0 z-[65] hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-xs bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4 text-center">
       <div class="w-11 h-11 rounded-full bg-red-500/15 border border-red-500/40 text-red-400 flex items-center justify-center mx-auto text-lg font-black">!</div>
@@ -319,7 +316,7 @@
     </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: Новый абонемент (без ручного названия — даты появятся автоматически) -->
+  <!-- МОДАЛЬНОЕ ОКНО: Новый абонемент -->
   <div id="newCycleModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
     <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
@@ -343,7 +340,7 @@
     </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: Редактирование абонемента (количество тренировок) -->
+  <!-- МОДАЛЬНОЕ ОКНО: Редактирование абонемента -->
   <div id="editCycleModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
     <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
@@ -372,7 +369,7 @@
     </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: Экспорт (Скачать Excel .xlsx и текст Для тренера) -->
+  <!-- МОДАЛЬНОЕ ОКНО: Экспорт -->
   <div id="exportModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
     <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
@@ -485,12 +482,37 @@
     let expandedHistoryIds = new Set();
 
     let wmWheelState = { hour: 18, min: 0 };
-    let wmContext = null; // { mode: 'add' | 'edit', cycleId?: string, workoutId?: string }
+    let wmContext = null;
     let manualInputTarget = null;
     let editingCycleTarget = null;
     let pendingDeleteCallback = null;
 
     let cachedExport = { rows: [], messengerText: '' };
+
+    // ==================== NATIVE CAPACITOR GOOGLE AUTH BRIDGE ====================
+    function isNativeCapacitor() {
+      try {
+        return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function getNativeGoogleAuth() {
+      try {
+        if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GoogleAuth) {
+          return window.Capacitor.Plugins.GoogleAuth;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function extractNativeAccessToken(res) {
+      if (!res) return '';
+      if (res.authentication && res.authentication.accessToken) return res.authentication.accessToken;
+      if (res.accessToken) return res.accessToken;
+      return '';
+    }
 
     // ==================== GOOGLE DRIVE SYNC ====================
     function loadCloudMeta() {
@@ -500,6 +522,7 @@
       } catch (e) {}
       return {
         connected: false,
+        email: '',
         accessToken: '',
         tokenExpiresAt: 0,
         folderId: '',
@@ -516,6 +539,20 @@
     }
 
     function initGoogleTokenClient() {
+      if (isNativeCapacitor()) {
+        const gAuth = getNativeGoogleAuth();
+        if (gAuth && typeof gAuth.initialize === 'function') {
+          try {
+            gAuth.initialize({
+              clientId: GOOGLE_CLIENT_ID,
+              scopes: ['profile', 'email', DRIVE_SCOPE],
+              grantOfflineAccess: true
+            });
+          } catch (e) {}
+        }
+        return !!gAuth;
+      }
+
       if (tokenClient) return true;
       if (!window.google || !google.accounts || !google.accounts.oauth2) return false;
       tokenClient = google.accounts.oauth2.initTokenClient({
@@ -549,13 +586,50 @@
       return true;
     }
 
-    function getValidDriveToken(interactive = false) {
-      return new Promise((resolve) => {
-        if (cloudMeta.accessToken && Date.now() < cloudMeta.tokenExpiresAt) {
-          resolve(cloudMeta.accessToken);
-          return;
+    async function getValidDriveToken(interactive = false) {
+      if (cloudMeta.accessToken && Date.now() < cloudMeta.tokenExpiresAt) {
+        return cloudMeta.accessToken;
+      }
+      if (!navigator.onLine) return null;
+
+      // 1. Внутри Android APK (Capacitor) используем нативный GoogleAuth
+      if (isNativeCapacitor()) {
+        const gAuth = getNativeGoogleAuth();
+        if (!gAuth) return null;
+        initGoogleTokenClient();
+        try {
+          if (!interactive && typeof gAuth.refresh === 'function') {
+            const ref = await gAuth.refresh();
+            const refToken = extractNativeAccessToken(ref);
+            if (refToken) {
+              cloudMeta.connected = true;
+              cloudMeta.accessToken = refToken;
+              cloudMeta.tokenExpiresAt = Date.now() + 50 * 60 * 1000;
+              saveCloudMeta();
+              return refToken;
+            }
+          }
+          if (interactive) {
+            const user = await gAuth.signIn();
+            const token = extractNativeAccessToken(user);
+            if (token) {
+              cloudMeta.connected = true;
+              cloudMeta.email = (user && user.email) ? user.email : (cloudMeta.email || '');
+              cloudMeta.accessToken = token;
+              cloudMeta.tokenExpiresAt = Date.now() + 50 * 60 * 1000;
+              saveCloudMeta();
+              return token;
+            }
+          }
+        } catch (e) {
+          return null;
         }
-        if (!navigator.onLine || !initGoogleTokenClient()) {
+        return null;
+      }
+
+      // 2. В обычном браузере используем веб-OAuth (GIS)
+      return new Promise((resolve) => {
+        if (!initGoogleTokenClient()) {
           resolve(null);
           return;
         }
@@ -592,12 +666,18 @@
       await syncWithDrive(notify);
     }
 
-    function disconnectGoogleDrive() {
-      if (cloudMeta.accessToken && window.google && google.accounts && google.accounts.oauth2) {
+    async function disconnectGoogleDrive() {
+      if (isNativeCapacitor()) {
+        const gAuth = getNativeGoogleAuth();
+        if (gAuth && typeof gAuth.signOut === 'function') {
+          try { await gAuth.signOut(); } catch (e) {}
+        }
+      } else if (cloudMeta.accessToken && window.google && google.accounts && google.accounts.oauth2) {
         try { google.accounts.oauth2.revoke(cloudMeta.accessToken, () => {}); } catch (e) {}
       }
       cloudMeta = {
         connected: false,
+        email: '',
         accessToken: '',
         tokenExpiresAt: 0,
         folderId: '',
@@ -651,7 +731,7 @@
       const connBlock = document.getElementById('cloudAuthConnected');
 
       if (cloudMeta.connected) {
-        statusEl.textContent = 'Аккаунт: Google Диск подключён';
+        statusEl.textContent = cloudMeta.email ? `Аккаунт: ${cloudMeta.email}` : 'Аккаунт: Google Диск подключён';
         statusEl.className = 'text-xs font-bold text-[#A3FF12]';
         discBlock.classList.add('hidden');
         connBlock.classList.remove('hidden');
@@ -999,7 +1079,6 @@
       return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
     }
 
-    // Автоматический период дат для закрытого абонемента ("10 ноября - 13 декабря")
     function getCycleDateRange(cycle) {
       if (!cycle.workouts || cycle.workouts.length === 0) return 'Без тренировок';
       const sorted = [...cycle.workouts].sort((a, b) => new Date(a.date) - new Date(b.date));
@@ -1119,7 +1198,6 @@
 
       document.getElementById('currentCycleTitle').textContent = `АБОНЕМЕНТ №${cur.number}`;
 
-      // Автоматическая плашка "начало - [дата первой тренировки]"
       const startBadge = document.getElementById('currentCycleStartBadge');
       if (cur.workouts.length > 0) {
         const sorted = [...cur.workouts].sort((a, b) => new Date(a.date) - new Date(b.date));
