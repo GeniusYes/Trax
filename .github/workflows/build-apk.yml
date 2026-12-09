@@ -32,7 +32,7 @@ jobs:
           npx capacitor-assets generate --android --iconBackgroundColor '#0B0C0E' --iconBackgroundColorDark '#0B0C0E' --splashBackgroundColor '#0B0C0E' --splashBackgroundColorDark '#0B0C0E'
           npx cap sync android
 
-      - name: Register GoogleAuth plugin in MainActivity
+      - name: Configure GoogleAuth in MainActivity and strings.xml
         run: |
           MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
           echo "Patching $MAIN_ACT"
@@ -48,10 +48,25 @@ jobs:
               )
               code = code.replace(
                   "public class MainActivity extends BridgeActivity {}",
-                  "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        registerPlugin(GoogleAuth.class);\n    }\n}"
+                  "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        registerPlugin(GoogleAuth.class);\n        super.onCreate(savedInstanceState);\n    }\n}"
               )
               with open(p, "w") as f:
                   f.write(code)
+          EOF
+
+          STRINGS_XML="android/app/src/main/res/values/strings.xml"
+          python3 - "$STRINGS_XML" << 'EOF'
+          import sys
+          p = sys.argv[1]
+          with open(p, "r") as f:
+              xml = f.read()
+          if "server_client_id" not in xml:
+              xml = xml.replace(
+                  "</resources>",
+                  '    <string name="server_client_id">40855097002-9cjvld1k8m0pr392tv7t2of63f6n4ehi.apps.googleusercontent.com</string>\n</resources>'
+              )
+              with open(p, "w") as f:
+                  f.write(xml)
           EOF
 
       - name: Build Debug APK
@@ -59,6 +74,10 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+
+      - name: Show Debug Keystore SHA-1
+        run: |
+          keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:"
 
       - name: Upload Trax.apk
         uses: actions/upload-artifact@v4
