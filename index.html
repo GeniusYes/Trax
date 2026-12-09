@@ -500,11 +500,26 @@
 
     function getNativeGoogleAuth() {
       try {
-        if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GoogleAuth) {
-          return window.Capacitor.Plugins.GoogleAuth;
+        if (window.Capacitor) {
+          if (window.Capacitor.Plugins && window.Capacitor.Plugins.GoogleAuth) {
+            return window.Capacitor.Plugins.GoogleAuth;
+          }
+          if (typeof window.Capacitor.registerPlugin === 'function') {
+            return window.Capacitor.registerPlugin('GoogleAuth');
+          }
         }
       } catch (e) {}
       return null;
+    }
+
+    async function waitForNativeGoogleAuth(timeoutMs = 2000) {
+      const start = Date.now();
+      while (Date.now() - start < timeoutMs) {
+        const gAuth = getNativeGoogleAuth();
+        if (gAuth) return gAuth;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return getNativeGoogleAuth();
     }
 
     function extractNativeAccessToken(res) {
@@ -538,13 +553,14 @@
       updateSyncBadge();
     }
 
-    function initGoogleTokenClient() {
+    async function initGoogleTokenClient() {
       if (isNativeCapacitor()) {
-        const gAuth = getNativeGoogleAuth();
+        const gAuth = await waitForNativeGoogleAuth(2000);
         if (gAuth && typeof gAuth.initialize === 'function') {
           try {
-            gAuth.initialize({
+            await gAuth.initialize({
               clientId: GOOGLE_CLIENT_ID,
+              serverClientId: GOOGLE_CLIENT_ID,
               scopes: ['profile', 'email', DRIVE_SCOPE],
               grantOfflineAccess: true
             });
@@ -592,11 +608,10 @@
       }
       if (!navigator.onLine) return null;
 
-      // 1. Внутри Android APK (Capacitor) используем нативный GoogleAuth
       if (isNativeCapacitor()) {
         const gAuth = getNativeGoogleAuth();
         if (!gAuth) return null;
-        initGoogleTokenClient();
+        await initGoogleTokenClient();
         try {
           if (!interactive && typeof gAuth.refresh === 'function') {
             const ref = await gAuth.refresh();
@@ -627,7 +642,6 @@
         return null;
       }
 
-      // 2. В обычном браузере используем веб-OAuth (GIS)
       return new Promise((resolve) => {
         if (!initGoogleTokenClient()) {
           resolve(null);
@@ -648,7 +662,8 @@
         showToast('Нет подключения к интернету');
         return;
       }
-      if (!initGoogleTokenClient()) {
+      const ready = await initGoogleTokenClient();
+      if (!ready) {
         showToast('Сервис Google ещё загружается, повторите через секунду');
         return;
       }
