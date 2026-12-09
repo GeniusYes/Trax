@@ -34,8 +34,8 @@ jobs:
 
       - name: Register GoogleAuth plugin in MainActivity
         run: |
-          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
-          echo "Patching $MAIN_ACT"
+          MAIN_ACT=\$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
+          echo "Patching \$MAIN_ACT"
           python3 -c '
           import sys
           p = sys.argv[1]
@@ -48,11 +48,11 @@ jobs:
               )
               code = code.replace(
                   "public class MainActivity extends BridgeActivity {}",
-                  "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        registerPlugin(GoogleAuth.class);\n        super.onCreate(savedInstanceState);\n    }\n}"
+                  "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        registerPlugin(GoogleAuth.class);\n    }\n}"
               )
               with open(p, "w") as f:
                   f.write(code)
-          ' "$MAIN_ACT"
+          ' "\$MAIN_ACT"
 
       - name: Build Debug APK
         run: |
