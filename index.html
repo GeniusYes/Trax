@@ -657,28 +657,56 @@
       });
     }
 
-    async function signInWithGoogle(notify = true) {
+async function signInWithGoogle(notify = true) {
       if (!navigator.onLine) {
         showToast('Нет подключения к интернету');
         return;
       }
-      const ready = await initGoogleTokenClient();
-      if (!ready) {
-        showToast('Сервис Google ещё загружается, повторите через секунду');
-        return;
-      }
-      const token = await getValidDriveToken(true);
-      if (!token) {
+      try {
+        if (isNativeCapacitor()) {
+          const gAuth = getNativeGoogleAuth();
+          if (!gAuth) {
+            alert('Плагин GoogleAuth не найден в Capacitor. Проверьте capacitor.config.json (нужно убрать server.url).');
+            showToast('Не удалось выполнить вход в Google');
+            return;
+          }
+          const user = await gAuth.signIn();
+          const accessToken = user?.authentication?.accessToken;
+          if (!accessToken) {
+            alert('GoogleAuth вернул профиль без accessToken: ' + JSON.stringify(user));
+            showToast('Не удалось выполнить вход в Google');
+            return;
+          }
+          cloudMeta.accessToken = accessToken;
+          cloudMeta.expiresAt = Date.now() + 50 * 60 * 1000;
+          cloudMeta.email = user?.email || cloudMeta.email;
+          saveCloudMeta();
+        } else {
+          const ready = await initGoogleTokenClient();
+          if (!ready) {
+            showToast('Сервис Google ещё загружается, повторите через секунду');
+            return;
+          }
+          const token = await getValidDriveToken(true);
+          if (!token) {
+            showToast('Не удалось выполнить вход в Google');
+            return;
+          }
+        }
+        closeCloudSettingsModal();
+        if (notify) showToast('Google Диск подключён');
+        if (state.current.workouts.length > 0 || state.history.length > 0) {
+          cloudMeta.pendingPush = true;
+          saveCloudMeta();
+        }
+        await syncWithDrive(notify);
+      } catch (err) {
+        console.error('Google Sign-In Error:', err);
+        const code = err?.code || err?.status || '';
+        const msg = err?.message || err?.error || JSON.stringify(err);
+        alert(`Ошибка входа Google (${code}): ${msg}`);
         showToast('Не удалось выполнить вход в Google');
-        return;
       }
-      closeCloudSettingsModal();
-      if (notify) showToast('Google Диск подключён');
-      if (state.current.workouts.length > 0 || state.history.length > 0) {
-        cloudMeta.pendingPush = true;
-        saveCloudMeta();
-      }
-      await syncWithDrive(notify);
     }
 
     async function disconnectGoogleDrive() {
