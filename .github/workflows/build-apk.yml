@@ -75,9 +75,9 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Show Debug Keystore SHA-1
+      - name: Show APK Signing SHA-1
         run: |
-          keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:"
+          keytool -printcert -jarfile android/app/build/outputs/apk/debug/app-debug.apk | grep -E "SHA1:|SHA256:" || true
 
       - name: Upload Trax.apk
         uses: actions/upload-artifact@v4
