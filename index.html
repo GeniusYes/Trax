@@ -160,10 +160,12 @@
         <h1 class="text-2xl font-extrabold tracking-tight text-white">Тренировки</h1>
       </div>
       <button id="syncStatusBtn" onclick="openCloudSettingsModal()" title="Облачная синхронизация" aria-label="Облачная синхронизация"
-        class="w-10 h-10 rounded-full bg-[#15171A] border border-[#24282F] flex items-center justify-center active:scale-95 transition">
+        class="relative w-10 h-10 rounded-full bg-[#15171A] border border-[#24282F] flex items-center justify-center active:scale-95 transition">
         <svg id="syncIcon" class="w-[18px] h-[18px] text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 12a9 9 0 0 1-15.4 6.4L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.4-6.4L21 8"/><path d="M21 3v5h-5"/>
         </svg>
+        <img id="syncAvatar" alt="" referrerpolicy="no-referrer" class="hidden w-full h-full rounded-full object-cover" />
+        <span id="syncDot" class="hidden absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-black"></span>
       </button>
     </header>
 
@@ -619,7 +621,7 @@
       if (!window.google || !google.accounts || !google.accounts.oauth2) return false;
       tokenClient = google.accounts.oauth2.initTokenClient({
         client_id: GOOGLE_CLIENT_ID,
-        scope: `${DRIVE_SCOPE} ${APPDATA_SCOPE}`,
+        scope: `${DRIVE_SCOPE} ${APPDATA_SCOPE} profile`,
         callback: (resp) => {
           if (resp && resp.access_token) {
             cloudMeta.connected = true;
@@ -727,6 +729,7 @@ async function signInWithGoogle(notify = true) {
           cloudMeta.accessToken = accessToken;
           cloudMeta.tokenExpiresAt = Date.now() + 50 * 60 * 1000;
           cloudMeta.email = user?.email || cloudMeta.email;
+          if (user?.imageUrl) { cloudMeta.avatar = user.imageUrl; cloudMeta.avatarAt = Date.now(); }
           saveCloudMeta();
         } else {
           const ready = await initGoogleTokenClient();
@@ -792,6 +795,25 @@ async function signInWithGoogle(notify = true) {
       showToast('Google Диск отключён');
     }
 
+    let avatarFailed = false;
+    // Фото аккаунта Google. Если своего фото нет, Google отдаёт кружок с буквой имени.
+    async function refreshAvatar(token) {
+      if (!token || (cloudMeta.avatar && Date.now() - (cloudMeta.avatarAt || 0) < 7 * 864e5)) return;
+      try {
+        const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: `Bearer ${token}` } });
+        if (!res.ok) return;
+        const info = await res.json();
+        if (info && info.picture) {
+          cloudMeta.avatar = info.picture;
+          cloudMeta.avatarAt = Date.now();
+          if (info.email && !cloudMeta.email) cloudMeta.email = info.email;
+          avatarFailed = false;
+          saveCloudMeta();
+          updateSyncBadge();
+        }
+      } catch (e) {}
+    }
+
     function updateSyncBadge() {
       const icon = document.getElementById('syncIcon');
       const btn = document.getElementById('syncStatusBtn');
@@ -804,6 +826,15 @@ async function signInWithGoogle(notify = true) {
         else { color = 'text-[#A3FF12]'; title = 'Синхронизировано с Google Диском'; }
       }
       icon.setAttribute('class', `w-[18px] h-[18px] ${color}${spin ? ' animate-spin' : ''}`);
+      // С аватаркой: фото аккаунта, а статус показывает точка в углу.
+      const img = document.getElementById('syncAvatar');
+      const dot = document.getElementById('syncDot');
+      const showAvatar = !!(cloudMeta.connected && cloudMeta.avatar && !avatarFailed);
+      if (showAvatar && img.getAttribute('src') !== cloudMeta.avatar) img.src = cloudMeta.avatar;
+      img.classList.toggle('hidden', !showAvatar);
+      icon.classList.toggle('hidden', showAvatar);
+      const dotColor = color === 'text-amber-400' ? 'bg-amber-400' : 'bg-[#A3FF12]';
+      dot.className = `${showAvatar ? '' : 'hidden '}absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-black ${dotColor}${spin ? ' animate-pulse' : ''}`;
       btn.title = title;
       btn.setAttribute('aria-label', title);
     }
@@ -1075,6 +1106,7 @@ async function signInWithGoogle(notify = true) {
       } else {
         await pullFromDrive(notify);
       }
+      if (cloudMeta.connected && cloudMeta.accessToken) refreshAvatar(cloudMeta.accessToken);
     }
 
     // Возвращает { fileId, remote }: файл в скрытой папке и его содержимое
@@ -2375,6 +2407,7 @@ async function signInWithGoogle(notify = true) {
     }
 
     // ==================== INIT ====================
+    document.getElementById('syncAvatar').onerror = () => { avatarFailed = true; updateSyncBadge(); };
     initPickers();
     initBackHandling();
     initNativeFiles();
