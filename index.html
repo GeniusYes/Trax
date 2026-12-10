@@ -2014,11 +2014,54 @@ async function signInWithGoogle(notify = true) {
       }[s]));
     }
 
+    // ==================== АВТООБНОВЛЕНИЕ (без переустановки APK) ====================
+    // Версия подставляется при сборке. Приложение на телефоне раз при запуске
+    // смотрит, нет ли на GitHub Pages новой версии, тихо скачивает её
+    // и включает при следующем открытии приложения.
+    const WEB_VERSION = '__WEB_VERSION__';
+    const UPDATE_MANIFEST_URL = 'https://geniusyes.github.io/Trax/updates/version.json';
+
+    function getUpdater() {
+      try {
+        return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorUpdater) || null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function checkForAppUpdate() {
+      if (!isNativeCapacitor()) return;
+      const updater = getUpdater();
+      if (!updater) return;
+      // Сообщаем, что текущая версия запустилась нормально (иначе плагин откатит её назад).
+      try { await updater.notifyAppReady(); } catch (e) {}
+      if (!navigator.onLine) return;
+      try {
+        const res = await fetch(`${UPDATE_MANIFEST_URL}?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const manifest = await res.json();
+        if (!manifest || !manifest.version || !manifest.url) return;
+        if (manifest.version === WEB_VERSION) return;
+
+        let bundle = null;
+        try {
+          const list = await updater.list();
+          bundle = (list && list.bundles || []).find(b => b.version === manifest.version && b.status === 'success') || null;
+        } catch (e) {}
+        if (!bundle) bundle = await updater.download({ url: manifest.url, version: manifest.version });
+        if (bundle && bundle.id) {
+          await updater.next({ id: bundle.id });
+          showToast('Обновление загружено, включится при следующем запуске');
+        }
+      } catch (e) {}
+    }
+
     // ==================== INIT ====================
     buildWheel('wmHourWheel', 23, 'hour');
     buildWheel('wmMinWheel', 59, 'min');
     render();
     window.addEventListener('load', () => {
+      checkForAppUpdate();
       initGoogleTokenClient();
       if (cloudMeta.connected) syncWithDrive(false);
     });
