@@ -108,6 +108,46 @@
       -webkit-appearance: none;
       margin: 0;
     }
+
+    /* ===== Барабаны даты/времени/чисел, календарь, клавиатура ===== */
+    .tw{height:100%;cursor:grab;touch-action:pan-y;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain;
+      mask-image:linear-gradient(to bottom,transparent 0%,#000 30%,#000 70%,transparent 100%);-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 30%,#000 70%,transparent 100%)}
+    .tw::-webkit-scrollbar{display:none}
+    .tw-it{display:flex;align-items:center;justify-content:center;scroll-snap-align:center;font-variant-numeric:tabular-nums;user-select:none;white-space:nowrap;transition:color .12s;cursor:pointer}
+    .tdates{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.45fr) minmax(0,1fr);gap:8px}
+    .tdl{display:block;font-size:11px;color:var(--text-muted);margin:0 4px 5px}
+    .tdbox{height:102px;background:var(--bg-main);border:1px solid var(--border-subtle);border-radius:16px;overflow:hidden}
+    .tdbox .tw-it{height:34px;font-size:15px;font-weight:600;color:#4B515C}
+    .tdbox .tw-it.on{font-size:19px;font-weight:800;color:#fff}
+    .tdbox .tw-sp{height:34px}
+    .ttime{position:relative;height:168px;background:var(--bg-main);border:1px solid var(--border-subtle);border-radius:18px;overflow:hidden}
+    .ttime .thl{position:absolute;left:12px;right:12px;top:56px;height:56px;border:1px solid var(--accent-border);background:rgba(163,255,18,.06);border-radius:12px;pointer-events:none}
+    .ttime .tcols{position:relative;display:grid;height:100%;grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);padding:0 24px}
+    .ttime .tcolon{display:flex;align-items:center;justify-content:center;color:var(--accent);font-weight:900;font-size:28px}
+    .ttime .tw-it{height:56px;font-size:30px;font-weight:800;color:#3F4550}
+    .ttime .tw-it.on{color:var(--accent);font-size:44px;font-weight:900}
+    .ttime .tw-sp{height:56px}
+    .tp-veil{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .2s}
+    .tp-sheet{position:fixed;z-index:81;left:50%;top:50%;width:min(94vw,380px);background:#191C20;border:1px solid #2A2F37;border-radius:24px;padding:18px 16px 16px;transform:translate(-50%,-50%) scale(.94);opacity:0;pointer-events:none;transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .18s}
+    body.tp-open .tp-veil{opacity:1;pointer-events:auto}
+    .tp-sheet.show{transform:translate(-50%,-50%);opacity:1;pointer-events:auto}
+    .tcal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+    .tcal-h b{font-size:17px;color:#fff}
+    .tnav{width:44px;height:44px;border-radius:12px;border:1px solid #2C313A;background:var(--bg-card-elevated);color:#fff;font-size:20px}
+    .tcal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+    .tdow{font-size:12px;color:var(--text-muted);padding:4px 0}
+    .tdow:nth-child(n+6){color:#c46a6a}
+    .td{height:42px;width:42px;justify-self:center;border:0;border-radius:50%;background:none;color:#F3F4F6;font-size:16px;font-weight:600;padding:0}
+    .td.oth{color:#3A3F47}.td.fut{color:#4B515C}.td.today{color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent-border)}.td.sel{background:var(--accent);color:var(--bg-main)}
+    .trow{display:flex;gap:8px;margin-top:12px}
+    .tbtn{flex:1;height:50px;border:0;border-radius:14px;font-weight:800;font-size:14px;background:var(--bg-card-elevated);color:#d1d5db}
+    .tdisp{display:flex;justify-content:center;align-items:baseline;gap:6px;font-size:52px;font-weight:800;font-variant-numeric:tabular-nums;margin:4px 0 18px;color:#fff}
+    .tdisp .f{cursor:pointer;color:#6B7280;padding:0 8px;border-radius:12px;border:1px solid transparent}
+    .tdisp .f.act{background:#2A2F37;color:#fff;border-color:var(--accent-border)}
+    .tkp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .tk{height:54px;border:0;border-radius:12px;background:#2C3036;color:#F3F4F6;font-size:24px}
+    .tk:active{background:#3a3f47}.tk.fn{background:#1E2126;font-size:18px}.tk.ok{background:var(--accent);color:var(--bg-main);font-weight:800;font-size:17px}
+    @media (prefers-reduced-motion:reduce){.tp-sheet,.tp-veil{transition:none}}
   </style>
 </head>
 <body class="pb-12">
@@ -119,14 +159,12 @@
         <span class="w-3 h-3 rounded-full bg-[#A3FF12] inline-block shadow-[0_0_10px_#A3FF12]"></span>
         <h1 class="text-2xl font-extrabold tracking-tight text-white">Тренировки</h1>
       </div>
-      <div class="flex items-center gap-2">
-        <button id="syncStatusBtn" onclick="openCloudSettingsModal()"
-          class="text-xs font-semibold px-2.5 py-1.5 rounded-full bg-[#15171A] border border-[#24282F] text-[#8E95A2] flex items-center gap-1.5 active:scale-95 transition">
-          <span id="syncDot" class="w-2 h-2 rounded-full bg-gray-500"></span>
-          <span id="syncLabel">Облако</span>
-        </button>
-        <div id="headerDate" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-[#15171A] border border-[#24282F] text-[#A3FF12]"></div>
-      </div>
+      <button id="syncStatusBtn" onclick="openCloudSettingsModal()" title="Облачная синхронизация" aria-label="Облачная синхронизация"
+        class="w-10 h-10 rounded-full bg-[#15171A] border border-[#24282F] flex items-center justify-center active:scale-95 transition">
+        <svg id="syncIcon" class="w-[18px] h-[18px] text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 0 1-15.4 6.4L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.4-6.4L21 8"/><path d="M21 3v5h-5"/>
+        </svg>
+      </button>
     </header>
 
     <!-- Карточка текущего абонемента -->
@@ -135,6 +173,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <span id="currentCycleTitle" class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">АБОНЕМЕНТ №1</span>
+            <span id="currentCycleNote" class="text-xs font-semibold text-white hidden"></span>
             <span id="currentCycleStartBadge" class="text-xs font-medium text-gray-300 bg-[#1E2126] px-2.5 py-0.5 rounded-md hidden"></span>
           </div>
           <div class="mt-2 flex items-baseline gap-3">
@@ -220,39 +259,22 @@
   </div>
 
   <!-- МОДАЛЬНОЕ ОКНО: Добавить / Редактировать тренировку -->
-  <div id="workoutModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
-    <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
+  <div id="workoutModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="w-full max-w-md max-h-[92vh] overflow-y-auto bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <h3 id="workoutModalTitle" class="text-base font-extrabold text-white">Добавить тренировку</h3>
         <button onclick="closeWorkoutModal()" class="p-1.5 text-gray-400 hover:text-white text-lg leading-none">✕</button>
       </div>
 
-      <div class="grid grid-cols-3 gap-2">
-        <div>
-          <label class="block text-[11px] text-[#8E95A2] mb-1">День</label>
-          <select id="wmDay" class="w-full bg-[#1E2126] border border-[#2C313A] rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:border-[#A3FF12] focus:outline-none"></select>
-        </div>
-        <div>
-          <label class="block text-[11px] text-[#8E95A2] mb-1">Месяц</label>
-          <select id="wmMonth" class="w-full bg-[#1E2126] border border-[#2C313A] rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:border-[#A3FF12] focus:outline-none"></select>
-        </div>
-        <div>
-          <label class="block text-[11px] text-[#8E95A2] mb-1">Год</label>
-          <select id="wmYear" class="w-full bg-[#1E2126] border border-[#2C313A] rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:border-[#A3FF12] focus:outline-none"></select>
-        </div>
+      <div class="tdates">
+        <div><span class="tdl">День</span><div class="tdbox"><div class="tw" id="pkD" data-ih="34"></div></div></div>
+        <div><span class="tdl">Месяц</span><div class="tdbox"><div class="tw" id="pkM" data-ih="34"></div></div></div>
+        <div><span class="tdl">Год</span><div class="tdbox"><div class="tw" id="pkY" data-ih="34"></div></div></div>
       </div>
 
-      <div class="space-y-1">
-        <div class="wheel-wrapper">
-          <div class="wheel-highlight"></div>
-          <div class="grid grid-cols-[minmax(0,1fr)_28px_minmax(0,1fr)] items-center h-full px-6">
-            <div id="wmHourWheel" class="wheel-container no-scrollbar"></div>
-            <div class="text-2xl font-black text-[#A3FF12] text-center select-none leading-none">:</div>
-            <div id="wmMinWheel" class="wheel-container no-scrollbar"></div>
-          </div>
-        </div>
-        <div class="text-center text-[11px] text-[#8E95A2]">Нажмите на число в центре для ручного ввода</div>
-      </div>
+      <div class="ttime"><div class="thl"></div><div class="tcols">
+        <div class="tw" id="pkH" data-ih="56"></div><div class="tcolon">:</div><div class="tw" id="pkMi" data-ih="56"></div>
+      </div></div>
 
       <textarea id="wmCommentInput" rows="3" placeholder="Комментарий к тренировке"
         class="w-full px-4 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-sm text-white placeholder-[#8E95A2] focus:outline-none focus:border-[#A3FF12] resize-none leading-relaxed"></textarea>
@@ -269,8 +291,8 @@
   </div>
 
   <!-- МОДАЛЬНОЕ ОКНО: Просмотр полного многострочного комментария -->
-  <div id="viewCommentModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
-    <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
+  <div id="viewCommentModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="w-full max-w-md max-h-[92vh] overflow-y-auto bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <div>
           <span id="vcDateBadge" class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]"></span>
@@ -303,22 +325,9 @@
     </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: Ручной ввод часов или минут -->
-  <div id="manualTimeModal" class="fixed inset-0 z-[60] hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-xs bg-[#15171A] border border-[#2A2F37] rounded-2xl p-5 space-y-4">
-      <h4 id="manualTimeTitle" class="text-sm font-extrabold text-white">Введите значение</h4>
-      <input id="manualTimeInput" type="number" inputmode="numeric"
-        class="w-full text-center text-3xl font-black py-3 rounded-xl bg-[#0B0C0E] border border-[#A3FF12] text-[#A3FF12] focus:outline-none" />
-      <div class="grid grid-cols-2 gap-2">
-        <button onclick="closeManualTimeModal()" class="py-2.5 rounded-xl bg-[#1E2126] text-gray-300 font-bold text-sm">Отмена</button>
-        <button onclick="applyManualTime()" class="py-2.5 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm">ОК</button>
-      </div>
-    </div>
-  </div>
-
   <!-- МОДАЛЬНОЕ ОКНО: Новый абонемент -->
-  <div id="newCycleModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
-    <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
+  <div id="newCycleModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="w-full max-w-md max-h-[92vh] overflow-y-auto bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <div>
           <span id="newCycleAutoBadge" class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">АБОНЕМЕНТ №1</span>
@@ -329,8 +338,13 @@
 
       <div>
         <label class="block text-[11px] text-[#8E95A2] mb-1">Тренировок в абонементе</label>
-        <input id="newCycleTotalInput" type="number" min="1" max="60" value="10"
-          class="w-full px-3.5 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-sm font-bold text-white focus:outline-none focus:border-[#A3FF12]" />
+        <input id="newCycleTotalInput" type="hidden" value="10" />
+        <div class="tdbox"><div class="tw" id="newCycleTotalWheel" data-ih="34"></div></div>
+      </div>
+
+      <div>
+        <input id="newCycleNoteInput" type="text" maxlength="40" placeholder="Подпись (необязательно)" aria-label="Подпись абонемента"
+          class="w-full px-3.5 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-base text-white placeholder-[#6B7280] focus:outline-none focus:border-[#A3FF12]" />
       </div>
 
       <div class="grid grid-cols-2 gap-2.5 pt-1">
@@ -341,8 +355,8 @@
   </div>
 
   <!-- МОДАЛЬНОЕ ОКНО: Редактирование абонемента -->
-  <div id="editCycleModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
-    <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
+  <div id="editCycleModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="w-full max-w-md max-h-[92vh] overflow-y-auto bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <div>
           <span id="editCycleReadonlyNum" class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">АБОНЕМЕНТ №1</span>
@@ -353,8 +367,13 @@
 
       <div>
         <label class="block text-[11px] text-[#8E95A2] mb-1">Всего тренировок в абонементе</label>
-        <input id="editCycleTotal" type="number" min="1" max="60"
-          class="w-full px-3.5 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-sm font-bold text-white focus:outline-none focus:border-[#A3FF12]" />
+        <input id="editCycleTotal" type="hidden" />
+        <div class="tdbox"><div class="tw" id="editCycleTotalWheel" data-ih="34"></div></div>
+      </div>
+
+      <div>
+        <input id="editCycleNoteInput" type="text" maxlength="40" placeholder="Подпись (необязательно)" aria-label="Подпись абонемента"
+          class="w-full px-3.5 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-base text-white placeholder-[#6B7280] focus:outline-none focus:border-[#A3FF12]" />
       </div>
 
       <button id="btnAddWorkoutToHistoryCycle" onclick="addWorkoutInsideHistoryCycle()"
@@ -370,8 +389,8 @@
   </div>
 
   <!-- МОДАЛЬНОЕ ОКНО: Экспорт -->
-  <div id="exportModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
-    <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
+  <div id="exportModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="w-full max-w-md max-h-[92vh] overflow-y-auto bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-base font-extrabold text-white">Экспорт истории</h3>
@@ -404,8 +423,8 @@
   </div>
 
   <!-- МОДАЛЬНОЕ ОКНО: Google Диск (OAuth-синхронизация) -->
-  <div id="cloudModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
-    <div class="w-full max-w-md bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
+  <div id="cloudModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="w-full max-w-md max-h-[92vh] overflow-y-auto bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <div>
           <span class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">Google Диск</span>
@@ -455,8 +474,36 @@
     </div>
   </div>
 
+  <!-- МОДАЛЬНОЕ ОКНО: Несохранённые изменения (жест «назад») -->
+  <div id="unsavedModal" class="fixed inset-0 z-[75] hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-[#15171A] border border-[#2A2F37] rounded-3xl p-5 space-y-4 text-center">
+      <div class="space-y-1">
+        <h4 class="text-base font-extrabold text-white">Сохранить изменения?</h4>
+        <p class="text-xs text-[#8E95A2] leading-relaxed">Вы не нажали «Сохранить».</p>
+      </div>
+      <div class="space-y-2 pt-1">
+        <button id="unsavedSaveBtn" class="w-full py-3 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm">Сохранить</button>
+        <button id="unsavedDiscardBtn" class="w-full py-3 rounded-xl bg-[#1E2126] text-red-400 font-bold text-sm">Не сохранять</button>
+        <button onclick="closeUnsavedModal()" class="w-full py-3 rounded-xl bg-[#1E2126] text-gray-300 font-bold text-sm">Остаться</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Календарь и клавиатура времени (по центру поверх всего) -->
+  <div class="tp-veil" id="pkVeil" onclick="pkHide()"></div>
+  <div class="tp-sheet" id="pkCal">
+    <div class="tcal-h"><button class="tnav" id="pkPrev" aria-label="Предыдущий месяц">‹</button><b id="pkCalT"></b><button class="tnav" id="pkNext" aria-label="Следующий месяц">›</button></div>
+    <div class="tcal-g" id="pkCalG"></div>
+    <div class="trow"><button class="tbtn" id="pkToday">Сегодня</button><button class="tbtn" onclick="pkHide()">Закрыть</button></div>
+  </div>
+  <div class="tp-sheet" id="pkKpad">
+    <div class="tdisp" id="pkDisp"></div>
+    <div class="tkp" id="pkKeys"></div>
+    <div class="trow"><button class="tbtn" onclick="pkHide()">Отмена</button></div>
+  </div>
+
   <!-- Всплывающее уведомление (Toast) -->
-  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] hidden px-4 py-2.5 rounded-full bg-[#1E2126] border border-[#A3FF12]/60 text-white text-xs font-bold shadow-xl"></div>
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[90] hidden max-w-[92vw] px-4 py-2.5 rounded-2xl bg-[#1E2126] border border-[#A3FF12]/60 text-white text-xs font-bold shadow-xl flex items-center gap-3"></div>
 
   <script>
     const GOOGLE_CLIENT_ID = '40855097002-9cjvld1k8m0pr392tv7t2of63f6n4ehi.apps.googleusercontent.com';
@@ -482,9 +529,7 @@
     let selectedHistoryIds = new Set();
     let expandedHistoryIds = new Set();
 
-    let wmWheelState = { hour: 18, min: 0 };
     let wmContext = null;
-    let manualInputTarget = null;
     let editingCycleTarget = null;
     let pendingDeleteCallback = null;
 
@@ -748,36 +793,19 @@ async function signInWithGoogle(notify = true) {
     }
 
     function updateSyncBadge() {
-      const dot = document.getElementById('syncDot');
-      const label = document.getElementById('syncLabel');
-      if (!dot || !label) return;
-
-      if (!cloudMeta.connected) {
-        dot.className = 'w-2 h-2 rounded-full bg-gray-500';
-        label.textContent = 'Облако';
-        return;
+      const icon = document.getElementById('syncIcon');
+      const btn = document.getElementById('syncStatusBtn');
+      if (!icon || !btn) return;
+      let color = 'text-gray-500', title = 'Облако не подключено', spin = false;
+      if (cloudMeta.connected) {
+        if (!navigator.onLine) { color = 'text-amber-400'; title = cloudMeta.pendingPush ? 'Офлайн, изменения ждут отправки' : 'Офлайн'; }
+        else if (isSyncing) { color = 'text-[#A3FF12]'; title = 'Синхронизация…'; spin = true; }
+        else if (cloudMeta.pendingPush) { color = 'text-amber-400'; title = 'Ожидает отправки'; }
+        else { color = 'text-[#A3FF12]'; title = 'Синхронизировано с Google Диском'; }
       }
-
-      if (!navigator.onLine) {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-        label.textContent = cloudMeta.pendingPush ? 'Офлайн (очередь)' : 'Офлайн';
-        return;
-      }
-
-      if (isSyncing) {
-        dot.className = 'w-2 h-2 rounded-full bg-[#A3FF12] animate-ping';
-        label.textContent = 'Синхр...';
-        return;
-      }
-
-      if (cloudMeta.pendingPush) {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-        label.textContent = 'Ожидает';
-        return;
-      }
-
-      dot.className = 'w-2 h-2 rounded-full bg-[#A3FF12]';
-      label.textContent = 'Диск ✓';
+      icon.setAttribute('class', `w-[18px] h-[18px] ${color}${spin ? ' animate-spin' : ''}`);
+      btn.title = title;
+      btn.setAttribute('aria-label', title);
     }
 
     function updateCloudModalUI() {
@@ -1192,12 +1220,22 @@ async function signInWithGoogle(notify = true) {
       }
     }
 
-    function showToast(msg) {
+    function showToast(msg, action) {
       const el = document.getElementById('toast');
-      el.textContent = msg;
+      el.textContent = '';
+      const span = document.createElement('span');
+      span.textContent = msg;
+      el.appendChild(span);
+      if (action && action.label) {
+        const b = document.createElement('button');
+        b.className = 'shrink-0 px-3 py-1.5 rounded-lg bg-[#A3FF12] text-[#0B0C0E] font-extrabold';
+        b.textContent = action.label;
+        b.onclick = () => { el.classList.add('hidden'); action.fn(); };
+        el.appendChild(b);
+      }
       el.classList.remove('hidden');
       clearTimeout(el._timer);
-      el._timer = setTimeout(() => el.classList.add('hidden'), 2400);
+      el._timer = setTimeout(() => el.classList.add('hidden'), action ? 7000 : 2400);
     }
 
     function pad2(n) {
@@ -1226,111 +1264,284 @@ async function signInWithGoogle(notify = true) {
       const firstStr = formatGenitiveDate(sorted[0].date);
       if (sorted.length === 1) return firstStr;
       const lastStr = formatGenitiveDate(sorted[sorted.length - 1].date);
-      return `${firstStr} - ${lastStr}`;
+      return `${firstStr} – ${lastStr}`;
     }
 
-    // ==================== TIME WHEEL ====================
-    function buildWheel(containerId, maxVal, typeKey) {
-      const container = document.getElementById(containerId);
-      container.innerHTML = '';
-
-      const topSpacer = document.createElement('div');
-      topSpacer.style.height = '56px';
-      container.appendChild(topSpacer);
-
-      for (let i = 0; i <= maxVal; i++) {
-        const item = document.createElement('div');
-        item.className = 'wheel-item text-2xl font-bold text-gray-500';
-        item.dataset.val = i;
-        item.textContent = pad2(i);
-        item.onclick = () => {
-          if (wmWheelState[typeKey] === i) {
-            openManualTimeModal(typeKey);
-          } else {
-            scrollWheelTo(containerId, i, true);
-          }
-        };
-        container.appendChild(item);
-      }
-
-      const bottomSpacer = document.createElement('div');
-      bottomSpacer.style.height = '56px';
-      container.appendChild(bottomSpacer);
-
-      let wheelLock = false;
-      container.addEventListener('wheel', (e) => {
-        e.preventDefault();
-        if (wheelLock) return;
-        wheelLock = true;
-        setTimeout(() => { wheelLock = false; }, 65);
-
-        const dir = e.deltaY > 0 ? 1 : -1;
-        const next = Math.max(0, Math.min(maxVal, wmWheelState[typeKey] + dir));
-        wmWheelState[typeKey] = next;
-        scrollWheelTo(containerId, next, true);
-      }, { passive: false });
-
-      container.addEventListener('scroll', () => {
-        const idx = Math.round(container.scrollTop / 56);
-        const clamped = Math.max(0, Math.min(maxVal, idx));
-        wmWheelState[typeKey] = clamped;
-        highlightWheelItem(container, clamped);
+    // ==================== БАРАБАНЫ (дата, время, числа) ====================
+    // Барабан: прокрутка пальцем со щелчком на каждом значении, колёсико мыши = ровно один шаг,
+    // мышью можно тянуть. Нажатие на значение в центре вызывает onTap.
+    function Wheel(el, labels, loop, onChange, onTap) {
+      const w = { el, labels, loop, idx: 0, copies: loop ? 21 : 1, timer: 0, cur: -1, items: [] };
+      w.H = () => Number(el.dataset.ih) || 40;
+      w.render = () => {
+        let h = '<div class="tw-sp"></div>';
+        for (let c = 0; c < w.copies; c++) w.labels.forEach((l, i) => { h += `<div class="tw-it" data-p="${c * w.labels.length + i}">${l}</div>`; });
+        el.innerHTML = h + '<div class="tw-sp"></div>';
+        w.items = el.querySelectorAll('.tw-it');
+        w.cur = -1;
+      };
+      w.base = () => (w.loop ? Math.floor(w.copies / 2) * w.labels.length : 0);
+      w.mark = (p) => {
+        if (p === w.cur) return;
+        if (w.items[w.cur]) w.items[w.cur].classList.remove('on');
+        if (w.items[p]) w.items[p].classList.add('on');
+        w.cur = p;
+      };
+      w.set = (i, smooth) => {
+        w.idx = i;
+        const p = w.base() + i;
+        el.scrollTo({ top: p * w.H(), behavior: smooth ? 'smooth' : 'auto' });
+        w.mark(p);
+      };
+      el.addEventListener('scroll', () => {
+        w.mark(Math.round(el.scrollTop / w.H()));
+        clearTimeout(w.timer);
+        w.timer = setTimeout(() => {
+          const p = Math.round(el.scrollTop / w.H()), n = w.labels.length, i = ((p % n) + n) % n;
+          if (w.loop && Math.abs(p - (w.base() + i)) >= n) { el.scrollTop = (w.base() + i) * w.H(); w.mark(w.base() + i); }
+          if (i !== w.idx) { w.idx = i; onChange(i); }
+        }, 130);
       }, { passive: true });
-    }
 
-    function highlightWheelItem(container, activeVal) {
-      const items = container.querySelectorAll('.wheel-item');
-      items.forEach(el => {
-        const v = Number(el.dataset.val);
-        if (v === activeVal) {
-          el.classList.remove('text-gray-500', 'text-2xl');
-          el.classList.add('text-[#A3FF12]', 'text-3xl', 'font-black');
-        } else {
-          el.classList.remove('text-[#A3FF12]', 'text-3xl', 'font-black');
-          el.classList.add('text-gray-500', 'text-2xl');
-        }
+      let acc = 0, last = 0, drag = null, moved = false;
+      w.step = (k) => {
+        const p = Math.max(0, Math.min(w.items.length - 1, w.cur + k));
+        el.scrollTo({ top: p * w.H(), behavior: 'smooth' });
+        w.mark(p);
+      };
+      el.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const t = Date.now();
+        if (e.deltaMode === 0 && Math.abs(e.deltaY) < 40) { acc += e.deltaY; if (Math.abs(acc) < 40) return; } else acc = e.deltaY;
+        if (t - last < 140) { acc = 0; return; }
+        last = t;
+        w.step(acc > 0 ? 1 : -1);
+        acc = 0;
+      }, { passive: false });
+      el.addEventListener('pointerdown', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        drag = { y: e.clientY, top: el.scrollTop, id: e.pointerId };
+        moved = false;
+        el.style.scrollSnapType = 'none';
+        el.style.cursor = 'grabbing';
       });
+      el.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        const dy = e.clientY - drag.y;
+        if (Math.abs(dy) > 4 && !moved) { moved = true; try { el.setPointerCapture(drag.id); } catch (err) {} }
+        el.scrollTop = drag.top - dy;
+      });
+      const end = () => {
+        if (!drag) return;
+        drag = null;
+        if (moved) setTimeout(() => { moved = false; }, 50);
+        el.style.cursor = '';
+        const p = Math.round(el.scrollTop / w.H());
+        el.scrollTo({ top: p * w.H(), behavior: 'smooth' });
+        setTimeout(() => { el.style.scrollSnapType = ''; }, 250);
+      };
+      el.addEventListener('pointerup', end);
+      el.addEventListener('pointercancel', end);
+      el.addEventListener('click', (e) => {
+        if (moved) { moved = false; return; }
+        const it = e.target.closest('.tw-it');
+        if (!it || Number(it.dataset.p) === w.cur) { if (onTap) onTap(); return; }
+        const p = Number(it.dataset.p);
+        el.scrollTo({ top: p * w.H(), behavior: 'smooth' });
+        w.mark(p);
+      });
+      w.render();
+      return w;
     }
 
-    function scrollWheelTo(containerId, val, smooth = false) {
-      const container = document.getElementById(containerId);
-      if (!container) return;
-      container.scrollTo({ top: val * 56, behavior: smooth ? 'smooth' : 'auto' });
-      highlightWheelItem(container, val);
+    // ----- Дата и время тренировки -----
+    const PK = { y: 2026, m: 0, d: 1, h: 18, mi: 0 };
+    const PK_MIN_BASE = ['00', '15', '30', '45'];
+    const pkW = {};
+    let pkYears = [];
+    let pkOpenSheet = null;
+    const pkDim = (y, m) => new Date(y, m + 1, 0).getDate();
+    const pkDays = (n) => Array.from({ length: n }, (_, i) => i + 1);
+
+    function pkYearsFor(y) {
+      const cur = new Date().getFullYear();
+      const from = Math.min(cur - 5, y), to = Math.max(cur + 1, y);
+      const arr = [];
+      for (let v = from; v <= to; v++) arr.push(v);
+      return arr;
     }
 
-    function openManualTimeModal(typeKey) {
-      manualInputTarget = typeKey;
-      document.getElementById('manualTimeTitle').textContent = typeKey === 'hour' ? 'Введите часы (0–23)' : 'Введите минуты (0–59)';
-      const inp = document.getElementById('manualTimeInput');
-      inp.min = 0;
-      inp.max = typeKey === 'hour' ? 23 : 59;
-      inp.value = pad2(wmWheelState[typeKey]);
-      document.getElementById('manualTimeModal').classList.remove('hidden');
-      setTimeout(() => { inp.focus(); inp.select(); }, 50);
+    function initPickers() {
+      pkYears = pkYearsFor(new Date().getFullYear());
+      pkW.d = Wheel(document.getElementById('pkD'), pkDays(31), true, (i) => { PK.d = i + 1; }, pkOpenCal);
+      pkW.m = Wheel(document.getElementById('pkM'), MONTHS_FULL, true, (i) => { PK.m = i; pkFixDays(); }, pkOpenCal);
+      pkW.y = Wheel(document.getElementById('pkY'), pkYears, false, (i) => { PK.y = pkYears[i]; pkFixDays(); }, pkOpenCal);
+      pkW.h = Wheel(document.getElementById('pkH'), pkDays(24).map((i) => pad2(i - 1)), true, (i) => { PK.h = i; }, pkOpenKp);
+      pkW.mi = Wheel(document.getElementById('pkMi'), PK_MIN_BASE.slice(), true, (i) => { PK.mi = Number(pkW.mi.labels[i]); }, pkOpenKp);
+
+      document.getElementById('pkKeys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button class="tk" data-k="${n}">${n}</button>`).join('') +
+        '<button class="tk fn" data-k="del" aria-label="Стереть">⌫</button><button class="tk" data-k="0">0</button><button class="tk ok" data-k="ok">Готово</button>';
+      document.getElementById('pkKeys').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) pkPress(b.dataset.k); };
+      document.getElementById('pkDisp').onclick = (e) => { const f = e.target.closest('[data-f]'); if (f) { kp.fld = f.dataset.f; kp.cnt = 0; pkDrawDisp(); } };
+      document.getElementById('pkPrev').onclick = () => pkShiftM(-1);
+      document.getElementById('pkNext').onclick = () => pkShiftM(1);
+      document.getElementById('pkToday').onclick = () => {
+        const t = new Date();
+        PK.y = t.getFullYear(); PK.m = t.getMonth(); PK.d = t.getDate();
+        pkSyncWheels();
+        setTimeout(pkHide, 120);
+      };
+      document.getElementById('pkCalG').onclick = (e) => {
+        const b = e.target.closest('[data-d]');
+        if (!b) return;
+        PK.y = Number(b.dataset.y); PK.m = Number(b.dataset.m); PK.d = Number(b.dataset.d);
+        cal.y = PK.y; cal.m = PK.m;
+        pkDrawCal();
+        pkSyncWheels();
+        setTimeout(pkHide, 120);
+      };
+      let sx = null;
+      const calEl = document.getElementById('pkCal');
+      calEl.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
+      calEl.addEventListener('touchend', (e) => {
+        if (sx === null) return;
+        const dx = e.changedTouches[0].clientX - sx;
+        if (Math.abs(dx) > 50) pkShiftM(dx < 0 ? 1 : -1);
+        sx = null;
+      });
+
+      numWheels.newCycleTotalInput = makeNumWheel('newCycleTotalInput', 'newCycleTotalWheel');
+      numWheels.editCycleTotal = makeNumWheel('editCycleTotal', 'editCycleTotalWheel');
     }
 
-    function closeManualTimeModal() {
-      document.getElementById('manualTimeModal').classList.add('hidden');
+    function pkFixDays() {
+      const n = pkDim(PK.y, PK.m);
+      if (pkW.d.labels.length !== n) {
+        pkW.d.labels = pkDays(n);
+        pkW.d.render();
+        if (PK.d > n) PK.d = n;
+        pkW.d.set(PK.d - 1);
+      }
     }
 
-    function applyManualTime() {
-      if (!manualInputTarget) return;
-      const max = manualInputTarget === 'hour' ? 23 : 59;
-      let val = parseInt(document.getElementById('manualTimeInput').value, 10);
-      if (isNaN(val)) val = 0;
-      val = Math.max(0, Math.min(max, val));
+    function pkSyncWheels() {
+      if (!pkYears.includes(PK.y)) {
+        pkYears = pkYearsFor(PK.y);
+        pkW.y.labels = pkYears;
+        pkW.y.render();
+      }
+      pkFixDays();
+      const L = PK_MIN_BASE.includes(pad2(PK.mi)) ? PK_MIN_BASE.slice() : [...PK_MIN_BASE, pad2(PK.mi)].sort();
+      if (L.join() !== pkW.mi.labels.join()) { pkW.mi.labels = L; pkW.mi.render(); }
+      pkW.d.set(PK.d - 1);
+      pkW.m.set(PK.m);
+      pkW.y.set(pkYears.indexOf(PK.y));
+      pkW.h.set(PK.h);
+      pkW.mi.set(pkW.mi.labels.indexOf(pad2(PK.mi)));
+    }
 
-      wmWheelState[manualInputTarget] = val;
-      scrollWheelTo(manualInputTarget === 'hour' ? 'wmHourWheel' : 'wmMinWheel', val, false);
-      closeManualTimeModal();
+    function pkSetDate(d) {
+      PK.y = d.getFullYear(); PK.m = d.getMonth(); PK.d = d.getDate(); PK.h = d.getHours(); PK.mi = d.getMinutes();
+    }
+
+    function pkShow(id) {
+      pkOpenSheet = document.getElementById(id);
+      document.body.classList.add('tp-open');
+      pkOpenSheet.classList.add('show');
+    }
+
+    function pkHide() {
+      document.body.classList.remove('tp-open');
+      if (pkOpenSheet) pkOpenSheet.classList.remove('show');
+      pkOpenSheet = null;
+    }
+
+    // Календарь: всегда 6 строк, чтобы окно не меняло высоту.
+    const cal = { y: 2026, m: 0 };
+    function pkOpenCal() { cal.y = PK.y; cal.m = PK.m; pkDrawCal(); pkShow('pkCal'); }
+    function pkDrawCal() {
+      document.getElementById('pkCalT').textContent = `${MONTHS_FULL[cal.m]} ${cal.y}`;
+      const first = (new Date(cal.y, cal.m, 1).getDay() + 6) % 7, t = new Date();
+      let h = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((x) => `<div class="tdow">${x}</div>`).join('');
+      for (let k = 0; k < 42; k++) {
+        const dt = new Date(cal.y, cal.m, k - first + 1), y = dt.getFullYear(), m = dt.getMonth(), d = dt.getDate();
+        const c = ['td'];
+        if (m !== cal.m) c.push('oth');
+        if (y === t.getFullYear() && m === t.getMonth() && d === t.getDate()) c.push('today');
+        if (y === PK.y && m === PK.m && d === PK.d) c.push('sel');
+        if (dt > t && m === cal.m) c.push('fut');
+        h += `<button class="${c.join(' ')}" data-y="${y}" data-m="${m}" data-d="${d}">${d}</button>`;
+      }
+      document.getElementById('pkCalG').innerHTML = h;
+    }
+    function pkShiftM(k) {
+      cal.m += k;
+      if (cal.m < 0) { cal.m = 11; cal.y--; }
+      if (cal.m > 11) { cal.m = 0; cal.y++; }
+      pkDrawCal();
+    }
+
+    // Клавиатура времени, как в будильнике: «530» → 05:30, «215» → 02:15, «2150» → 21:50.
+    // Нажатие на часы или минуты сверху позволяет перебить только их.
+    const kp = { h: 0, m: 0, fld: 'seq', cnt: 0, buf: '' };
+    function pkOpenKp() { kp.h = PK.h; kp.m = PK.mi; kp.fld = 'seq'; kp.buf = ''; kp.cnt = 0; pkDrawDisp(); pkShow('pkKpad'); }
+    function pkDrawDisp() {
+      const a = kp.fld === 'seq' ? (kp.buf.length >= 3 ? 'm' : 'h') : kp.fld;
+      document.getElementById('pkDisp').innerHTML =
+        `<span class="f${a === 'h' ? ' act' : ''}" data-f="h">${pad2(kp.h)}</span><span>:</span><span class="f${a === 'm' ? ' act' : ''}" data-f="m">${pad2(kp.m)}</span>`;
+    }
+    function pkSeq(b) {
+      if (b.length === 1) return { h: +b, m: 0 };
+      if (b.length === 2) return +b <= 23 ? { h: +b, m: 0 } : { h: +b[0], m: +b[1] * 10 };
+      if (b.length === 3) {
+        if (+b.slice(1) <= 59) return { h: +b[0], m: +b.slice(1) };
+        return +b.slice(0, 2) <= 23 && +b[2] <= 5 ? { h: +b.slice(0, 2), m: +b[2] * 10 } : null;
+      }
+      return +b.slice(0, 2) <= 23 && +b.slice(2) <= 59 ? { h: +b.slice(0, 2), m: +b.slice(2) } : null;
+    }
+    function pkPress(k) {
+      if (k === 'ok') return pkKpOk();
+      if (k === 'del') {
+        if (kp.fld === 'seq') { kp.buf = kp.buf.slice(0, -1); const r = kp.buf ? pkSeq(kp.buf) : { h: 0, m: 0 }; kp.h = r.h; kp.m = r.m; }
+        else if (kp.fld === 'm') { kp.m = Math.floor(kp.m / 10); kp.cnt = Math.max(0, kp.cnt - 1); }
+        else { kp.h = Math.floor(kp.h / 10); kp.cnt = Math.max(0, kp.cnt - 1); }
+        return pkDrawDisp();
+      }
+      const d = +k;
+      if (kp.fld === 'seq') {
+        let r = kp.buf.length < 4 ? pkSeq(kp.buf + k) : null;
+        if (r) kp.buf += k; else { kp.buf = k; r = pkSeq(kp.buf); }
+        kp.h = r.h; kp.m = r.m;
+      } else if (kp.fld === 'h') {
+        if (kp.cnt === 1 && kp.h * 10 + d <= 23) { kp.h = kp.h * 10 + d; kp.fld = 'm'; kp.cnt = 0; }
+        else { kp.h = d; kp.cnt = 1; if (d > 2) { kp.fld = 'm'; kp.cnt = 0; } }
+      } else {
+        if (kp.cnt === 1 && kp.m * 10 + d <= 59) { kp.m = kp.m * 10 + d; kp.cnt = 2; }
+        else { kp.m = d; kp.cnt = 1; }
+      }
+      pkDrawDisp();
+    }
+    function pkKpOk() { PK.h = kp.h; PK.mi = kp.m; pkSyncWheels(); pkHide(); }
+
+    // ----- Барабан для чисел (количество тренировок) -----
+    const numWheels = {};
+    function makeNumWheel(inputId, wheelId) {
+      const input = document.getElementById(inputId);
+      const labels = pkDays(60);
+      return Wheel(document.getElementById(wheelId), labels, false, (i) => { input.value = labels[i]; }, null);
+    }
+    function numWheelSync(inputId) {
+      const w = numWheels[inputId];
+      if (!w) return;
+      const v = Math.max(1, Math.min(60, parseInt(document.getElementById(inputId).value, 10) || 10));
+      document.getElementById(inputId).value = v;
+      requestAnimationFrame(() => w.set(v - 1));
     }
 
     // ==================== RENDERING ====================
     function render() {
       renumberAllCycles();
       const now = new Date();
-      document.getElementById('headerDate').textContent = `${now.getDate()} ${MONTHS_SHORT[now.getMonth()]}. ${now.getFullYear()}`;
 
       const cur = state.current;
       const done = cur.workouts.length;
@@ -1338,6 +1549,9 @@ async function signInWithGoogle(notify = true) {
       const left = Math.max(0, total - done);
 
       document.getElementById('currentCycleTitle').textContent = `АБОНЕМЕНТ №${cur.number}`;
+      const noteEl = document.getElementById('currentCycleNote');
+      noteEl.textContent = cur.note || '';
+      noteEl.classList.toggle('hidden', !cur.note);
 
       const startBadge = document.getElementById('currentCycleStartBadge');
       if (cur.workouts.length > 0) {
@@ -1500,29 +1714,26 @@ async function signInWithGoogle(notify = true) {
         item.className = 'rounded-2xl bg-[#1E2126]/70 border border-[#2A2F37] overflow-hidden';
 
         item.innerHTML = `
-          <div class="p-3.5 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-3 min-w-0 flex-1">
-              <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSelectHistory('${cycle.id}')"
-                class="w-4 h-4 accent-[#A3FF12] rounded cursor-pointer shrink-0" />
-              <div onclick="toggleExpandHistory('${cycle.id}')" class="min-w-0 flex-1 cursor-pointer">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-sm font-extrabold text-white">Абонемент №${cycle.number}</span>
-                </div>
-                <div class="text-[11px] text-[#8E95A2] mt-0.5">${rangeText}</div>
+          <div class="p-3.5 flex items-center gap-3">
+            <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSelectHistory('${cycle.id}')"
+              class="w-4 h-4 accent-[#A3FF12] rounded cursor-pointer shrink-0" />
+            <div onclick="toggleExpandHistory('${cycle.id}')" class="min-w-0 flex-1 cursor-pointer">
+              <div class="flex items-center gap-1.5">
+                <span class="text-sm font-extrabold text-white whitespace-nowrap">Абонемент №${cycle.number}</span>
+                <svg class="w-3.5 h-3.5 shrink-0 text-gray-500 transition-transform ${isExpanded ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
               </div>
+              <div class="text-[11px] text-[#8E95A2] mt-0.5 whitespace-nowrap overflow-hidden text-ellipsis">${cycle.note ? `<span class="text-[#A3FF12] font-semibold">${escapeHtml(cycle.note)}</span> · ` : ''}${rangeText}</div>
             </div>
-
-            <div class="flex items-center gap-2 shrink-0">
-              <span onclick="toggleExpandHistory('${cycle.id}')" class="text-xs font-extrabold text-white cursor-pointer mr-1">${cycle.workouts.length}/${cycle.total}</span>
-              <button onclick="openEditHistoryCycleModal('${cycle.id}')" title="Редактировать цикл" class="p-1.5 text-gray-400 hover:text-[#A3FF12]">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-              </button>
-              <button onclick="askDeleteHistoryCycle('${cycle.id}')" title="Удалить цикл" class="p-1.5 text-gray-400 hover:text-red-400">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
-              </button>
-              <button onclick="toggleExpandHistory('${cycle.id}')" class="p-1 text-gray-400">
-                <svg class="w-4 h-4 transition-transform ${isExpanded ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
-              </button>
+            <div class="flex flex-col items-end gap-0.5 shrink-0">
+              <span onclick="toggleExpandHistory('${cycle.id}')" class="text-sm font-extrabold text-white tabular-nums cursor-pointer leading-none pt-1">${cycle.workouts.length}/${cycle.total}</span>
+              <div class="flex items-center -mr-1.5">
+                <button onclick="openEditHistoryCycleModal('${cycle.id}')" title="Редактировать абонемент" class="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-[#A3FF12]">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                </button>
+                <button onclick="askDeleteHistoryCycle('${cycle.id}')" title="Удалить абонемент" class="w-8 h-8 flex items-center justify-center text-gray-500 hover:text-red-400">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1582,40 +1793,6 @@ async function signInWithGoogle(notify = true) {
     }
 
     // ==================== ADD / EDIT WORKOUT MODAL ====================
-    function populateDateSelects(dateObj) {
-      const daySel = document.getElementById('wmDay');
-      const monthSel = document.getElementById('wmMonth');
-      const yearSel = document.getElementById('wmYear');
-
-      daySel.innerHTML = '';
-      for (let d = 1; d <= 31; d++) {
-        const opt = document.createElement('option');
-        opt.value = d;
-        opt.textContent = pad2(d);
-        if (d === dateObj.getDate()) opt.selected = true;
-        daySel.appendChild(opt);
-      }
-
-      monthSel.innerHTML = '';
-      MONTHS_FULL.forEach((m, idx) => {
-        const opt = document.createElement('option');
-        opt.value = idx;
-        opt.textContent = m;
-        if (idx === dateObj.getMonth()) opt.selected = true;
-        monthSel.appendChild(opt);
-      });
-
-      yearSel.innerHTML = '';
-      const curY = new Date().getFullYear();
-      for (let y = curY - 3; y <= curY + 2; y++) {
-        const opt = document.createElement('option');
-        opt.value = y;
-        opt.textContent = y;
-        if (y === dateObj.getFullYear()) opt.selected = true;
-        yearSel.appendChild(opt);
-      }
-    }
-
     function openAddWorkoutModal() {
       if (state.current.workouts.length >= state.current.total) return;
       const now = new Date();
@@ -1624,13 +1801,14 @@ async function signInWithGoogle(notify = true) {
       document.getElementById('wmDeleteBtn').classList.add('hidden');
       document.getElementById('wmCommentInput').value = '';
 
-      populateDateSelects(now);
-      wmWheelState = { hour: now.getHours(), min: now.getMinutes() };
+      // Новая тренировка: время округляем до ближайших 15 минут.
+      const start = new Date(now);
+      start.setSeconds(0, 0);
+      start.setMinutes(Math.round(start.getMinutes() / 15) * 15);
+      pkSetDate(start);
       document.getElementById('workoutModal').classList.remove('hidden');
-      setTimeout(() => {
-        scrollWheelTo('wmHourWheel', wmWheelState.hour, false);
-        scrollWheelTo('wmMinWheel', wmWheelState.min, false);
-      }, 20);
+      requestAnimationFrame(pkSyncWheels);
+      takeSnapshot('workoutModal');
     }
 
     function openEditWorkoutModal(cycleId, workoutId) {
@@ -1645,13 +1823,10 @@ async function signInWithGoogle(notify = true) {
       document.getElementById('wmDeleteBtn').classList.remove('hidden');
       document.getElementById('wmCommentInput').value = w.comment || '';
 
-      populateDateSelects(d);
-      wmWheelState = { hour: d.getHours(), min: d.getMinutes() };
+      pkSetDate(d);
       document.getElementById('workoutModal').classList.remove('hidden');
-      setTimeout(() => {
-        scrollWheelTo('wmHourWheel', wmWheelState.hour, false);
-        scrollWheelTo('wmMinWheel', wmWheelState.min, false);
-      }, 20);
+      requestAnimationFrame(pkSyncWheels);
+      takeSnapshot('workoutModal');
     }
 
     function closeWorkoutModal() {
@@ -1659,10 +1834,7 @@ async function signInWithGoogle(notify = true) {
     }
 
     function confirmWorkoutModal() {
-      const day = parseInt(document.getElementById('wmDay').value, 10);
-      const month = parseInt(document.getElementById('wmMonth').value, 10);
-      const year = parseInt(document.getElementById('wmYear').value, 10);
-      const chosen = new Date(year, month, day, wmWheelState.hour, wmWheelState.min, 0, 0);
+      const chosen = new Date(PK.y, PK.m, Math.min(PK.d, pkDim(PK.y, PK.m)), PK.h, PK.mi, 0, 0);
       const comment = document.getElementById('wmCommentInput').value.trim();
 
       if (wmContext.mode === 'add') {
@@ -1773,7 +1945,10 @@ async function signInWithGoogle(notify = true) {
       const nextNum = state.history.length + 2;
       document.getElementById('newCycleAutoBadge').textContent = `АБОНЕМЕНТ №${nextNum}`;
       document.getElementById('newCycleTotalInput').value = state.current.total;
+      document.getElementById('newCycleNoteInput').value = state.current.note || '';
       document.getElementById('newCycleModal').classList.remove('hidden');
+      numWheelSync('newCycleTotalInput');
+      takeSnapshot('newCycleModal');
     }
 
     function closeNewCycleModal() {
@@ -1790,6 +1965,7 @@ async function signInWithGoogle(notify = true) {
         id: 'cycle_' + Date.now(),
         number: state.history.length + 1,
         total,
+        note: document.getElementById('newCycleNoteInput').value.trim().slice(0, 40),
         workouts: []
       };
       saveState();
@@ -1812,8 +1988,11 @@ async function signInWithGoogle(notify = true) {
       editingCycleTarget = 'current';
       document.getElementById('editCycleReadonlyNum').textContent = `АБОНЕМЕНТ №${state.current.number}`;
       document.getElementById('editCycleTotal').value = state.current.total;
+      document.getElementById('editCycleNoteInput').value = state.current.note || '';
       document.getElementById('btnAddWorkoutToHistoryCycle').classList.add('hidden');
       document.getElementById('editCycleModal').classList.remove('hidden');
+      numWheelSync('editCycleTotal');
+      takeSnapshot('editCycleModal');
     }
 
     function openEditHistoryCycleModal(cycleId) {
@@ -1822,8 +2001,11 @@ async function signInWithGoogle(notify = true) {
       editingCycleTarget = cycleId;
       document.getElementById('editCycleReadonlyNum').textContent = `АБОНЕМЕНТ №${cycle.number}`;
       document.getElementById('editCycleTotal').value = cycle.total;
+      document.getElementById('editCycleNoteInput').value = cycle.note || '';
       document.getElementById('btnAddWorkoutToHistoryCycle').classList.remove('hidden');
       document.getElementById('editCycleModal').classList.remove('hidden');
+      numWheelSync('editCycleTotal');
+      takeSnapshot('editCycleModal');
     }
 
     function closeEditCycleModal() {
@@ -1838,6 +2020,7 @@ async function signInWithGoogle(notify = true) {
       if (!isNaN(total) && total >= Math.max(1, cycle.workouts.length)) {
         cycle.total = Math.min(60, total);
       }
+      cycle.note = document.getElementById('editCycleNoteInput').value.trim().slice(0, 40);
 
       saveState();
       closeEditCycleModal();
@@ -1898,23 +2081,23 @@ async function signInWithGoogle(notify = true) {
       }
 
       const chosenCycles = state.history.filter(c => selectedHistoryIds.has(c.id));
-      const rows = [['Абонемент №', 'Период', 'Тренировка №', 'Дата', 'Время', 'Комментарий']];
+      const rows = [['Абонемент №', 'Подпись', 'Период', 'Тренировка №', 'Дата', 'Время', 'Комментарий']];
       const textBlocks = [];
 
       chosenCycles.forEach(cycle => {
         const range = getCycleDateRange(cycle);
-        const titleLine = `Абонемент №${cycle.number} (${range}) — ${cycle.workouts.length}/${cycle.total}`;
+        const titleLine = `Абонемент №${cycle.number}${cycle.note ? ` «${cycle.note}»` : ''} (${range}) — ${cycle.workouts.length}/${cycle.total}`;
         const lines = [titleLine];
 
         if (cycle.workouts.length === 0) {
-          rows.push([cycle.number, range, '-', '-', '-', 'Нет тренировок']);
+          rows.push([cycle.number, cycle.note || '', range, '-', '-', '-', 'Нет тренировок']);
           lines.push('  Нет записанных тренировок');
         } else {
           cycle.workouts.forEach((w, idx) => {
             const d = new Date(w.date);
             const dateStr = `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`;
             const timeStr = formatTime(w.date);
-            rows.push([cycle.number, range, idx + 1, dateStr, timeStr, w.comment || '']);
+            rows.push([cycle.number, cycle.note || '', range, idx + 1, dateStr, timeStr, w.comment || '']);
 
             let line = `${idx + 1}. ${formatShortDate(w.date)} в ${timeStr}`;
             if (w.comment) {
@@ -1973,8 +2156,18 @@ async function signInWithGoogle(notify = true) {
 
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.aoa_to_sheet(cachedExport.rows);
-      ws['!cols'] = [{ wch: 14 }, { wch: 24 }, { wch: 14 }, { wch: 12 }, { wch: 8 }, { wch: 34 }];
+      ws['!cols'] = [{ wch: 14 }, { wch: 18 }, { wch: 24 }, { wch: 14 }, { wch: 12 }, { wch: 8 }, { wch: 34 }];
       XLSX.utils.book_append_sheet(wb, ws, 'Тренировки');
+
+      if (capPlugin('Filesystem')) {
+        try {
+          const b64 = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
+          await saveExcelNative(b64, fileName);
+        } catch (e) {
+          showToast('Не удалось сохранить файл');
+        }
+        return;
+      }
 
       try {
         const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
@@ -2019,6 +2212,9 @@ async function signInWithGoogle(notify = true) {
     // смотрит, нет ли на GitHub Pages новой версии, тихо скачивает её
     // и включает при следующем открытии приложения.
     const WEB_VERSION = '__WEB_VERSION__';
+    // Время коммита этой веб-части (секунды). Обновление ставим, только если оно новее,
+    // иначе APK, собранный из ветки, откатывался бы на старую версию из main.
+    const WEB_TIME = Number('__WEB_TIME__') || 0;
     const UPDATE_MANIFEST_URL = 'https://geniusyes.github.io/Trax/updates/version.json';
 
     function getUpdater() {
@@ -2042,6 +2238,8 @@ async function signInWithGoogle(notify = true) {
         const manifest = await res.json();
         if (!manifest || !manifest.version || !manifest.url) return;
         if (manifest.version === WEB_VERSION) return;
+        // Без отметки времени (старые публикации) или не новее встроенной версии: не трогаем.
+        if (WEB_TIME && !(Number(manifest.time) > WEB_TIME)) return;
 
         let bundle = null;
         try {
@@ -2056,9 +2254,128 @@ async function signInWithGoogle(notify = true) {
       } catch (e) {}
     }
 
+    // ==================== НАТИВНЫЕ ПЛАГИНЫ (Android) ====================
+    // Каждый плагин может отсутствовать (старый APK или веб-версия) — тогда работает прежнее поведение.
+    function capPlugin(name) {
+      try {
+        if (isNativeCapacitor() && window.Capacitor.isPluginAvailable && window.Capacitor.isPluginAvailable(name)) {
+          return window.Capacitor.Plugins[name] || null;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+    async function openSavedFile(path) {
+      const opener = capPlugin('FileOpener');
+      if (!opener) { showToast('Файл в папке Документы/Trax'); return; }
+      try {
+        await opener.open({ filePath: path, contentType: XLSX_MIME, openWithDefault: true });
+      } catch (e) {
+        showToast('Нет приложения для .xlsx, например Google Таблиц');
+      }
+    }
+
+    // Excel кладём в Документы/Trax, показываем уведомление в шторке; нажатие открывает файл.
+    async function saveExcelNative(base64, fileName) {
+      const fs = capPlugin('Filesystem');
+      const res = await fs.writeFile({ path: `Trax/${fileName}`, data: base64, directory: 'DOCUMENTS', recursive: true });
+      const uri = res && res.uri;
+      const where = `Документы/Trax/${fileName}`;
+      const ln = capPlugin('LocalNotifications');
+      if (ln) {
+        try {
+          let perm = await ln.checkPermissions();
+          if (perm.display !== 'granted') perm = await ln.requestPermissions();
+          if (perm.display === 'granted') {
+            await ln.schedule({ notifications: [{
+              id: Math.floor(Date.now() % 2000000000),
+              title: 'Файл сохранён',
+              body: `${where}. Нажмите, чтобы открыть`,
+              extra: { path: uri }
+            }] });
+          }
+        } catch (e) {}
+      }
+      showToast(`Сохранено: ${where}`, { label: 'Открыть', fn: () => openSavedFile(uri) });
+    }
+
+    function initNativeFiles() {
+      const ln = capPlugin('LocalNotifications');
+      if (!ln) return;
+      ln.addListener('localNotificationActionPerformed', (a) => {
+        const path = a && a.notification && a.notification.extra && a.notification.extra.path;
+        if (path) openSavedFile(path);
+      });
+    }
+
+    // ==================== ЖЕСТ «НАЗАД» И НЕСОХРАНЁННЫЕ ИЗМЕНЕНИЯ ====================
+    const formSnapshots = {};
+    function formState(id) {
+      if (id === 'workoutModal') return JSON.stringify([PK.y, PK.m, PK.d, PK.h, PK.mi, document.getElementById('wmCommentInput').value]);
+      if (id === 'newCycleModal') return document.getElementById('newCycleTotalInput').value + '|' + document.getElementById('newCycleNoteInput').value;
+      if (id === 'editCycleModal') return document.getElementById('editCycleTotal').value + '|' + document.getElementById('editCycleNoteInput').value;
+      return '';
+    }
+    function takeSnapshot(id) { formSnapshots[id] = formState(id); }
+    function isModalOpen(id) { const el = document.getElementById(id); return !!el && !el.classList.contains('hidden'); }
+
+    const MODAL_SAVE = {
+      workoutModal: () => confirmWorkoutModal(),
+      newCycleModal: () => confirmNewCycle(),
+      editCycleModal: () => saveEditCycleModal()
+    };
+    const MODAL_CLOSE = {
+      unsavedModal: () => closeUnsavedModal(),
+      confirmDeleteModal: () => closeConfirmDeleteModal(),
+      workoutModal: () => closeWorkoutModal(),
+      viewCommentModal: () => closeViewCommentModal(),
+      newCycleModal: () => closeNewCycleModal(),
+      editCycleModal: () => closeEditCycleModal(),
+      exportModal: () => closeExportModal(),
+      cloudModal: () => closeCloudSettingsModal()
+    };
+    // Порядок: сверху то, что открывается поверх остального.
+    const MODAL_ORDER = ['unsavedModal', 'confirmDeleteModal', 'workoutModal', 'viewCommentModal', 'newCycleModal', 'editCycleModal', 'exportModal', 'cloudModal'];
+
+    function handleBack() {
+      if (pkOpenSheet) { pkHide(); return true; }
+      for (const id of MODAL_ORDER) {
+        if (!isModalOpen(id)) continue;
+        if (MODAL_SAVE[id] && formState(id) !== formSnapshots[id]) openUnsavedModal(id);
+        else MODAL_CLOSE[id]();
+        return true;
+      }
+      return false;
+    }
+
+    function openUnsavedModal(id) {
+      document.getElementById('unsavedSaveBtn').onclick = () => { closeUnsavedModal(); MODAL_SAVE[id](); };
+      document.getElementById('unsavedDiscardBtn').onclick = () => { closeUnsavedModal(); MODAL_CLOSE[id](); };
+      document.getElementById('unsavedModal').classList.remove('hidden');
+    }
+    function closeUnsavedModal() { document.getElementById('unsavedModal').classList.add('hidden'); }
+
+    function initBackHandling() {
+      document.addEventListener('keydown', (e) => {
+        if (pkOpenSheet && pkOpenSheet.id === 'pkKpad') {
+          if (/^\d$/.test(e.key)) { pkPress(e.key); e.preventDefault(); return; }
+          if (e.key === 'Backspace') { pkPress('del'); e.preventDefault(); return; }
+          if (e.key === 'Enter') { pkKpOk(); e.preventDefault(); return; }
+        }
+        if (e.key === 'Escape' && handleBack()) e.preventDefault();
+      });
+      const app = capPlugin('App');
+      if (app) {
+        app.addListener('backButton', () => { if (!handleBack()) app.minimizeApp(); });
+      }
+    }
+
     // ==================== INIT ====================
-    buildWheel('wmHourWheel', 23, 'hour');
-    buildWheel('wmMinWheel', 59, 'min');
+    initPickers();
+    initBackHandling();
+    initNativeFiles();
     render();
     window.addEventListener('load', () => {
       checkForAppUpdate();

@@ -29,15 +29,16 @@ jobs:
       - name: Build update bundle
         run: |
           VER=$(git log -1 --format=%h -- index.html manifest.json icon.png)
+          TIME=$(git log -1 --format=%ct -- index.html manifest.json icon.png)
           echo "VER=$VER" >> $GITHUB_ENV
           rm -rf www && mkdir -p www
           cp index.html manifest.json icon.png www/
-          sed -i "s/__WEB_VERSION__/$VER/" www/index.html
+          sed -i "s/__WEB_VERSION__/$VER/; s/__WEB_TIME__/$TIME/" www/index.html
           grep -q "const WEB_VERSION = '$VER'" www/index.html
           mkdir -p /tmp/out
           (cd www && zip -qr /tmp/out/www-$VER.zip .)
           unzip -l /tmp/out/www-$VER.zip
-          printf '{\n  "version": "%s",\n  "url": "https://geniusyes.github.io/Trax/updates/www-%s.zip"\n}\n' "$VER" "$VER" > /tmp/out/version.json
+          printf '{\n  "version": "%s",\n  "time": %s,\n  "url": "https://geniusyes.github.io/Trax/updates/www-%s.zip"\n}\n' "$VER" "$TIME" "$VER" > /tmp/out/version.json
           cat /tmp/out/version.json
 
       # Только на main: кладём обновление в репозиторий, GitHub Pages его опубликует.

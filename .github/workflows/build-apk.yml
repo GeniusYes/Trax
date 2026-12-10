@@ -18,7 +18,9 @@ jobs:
       # Версия веб-части = последний коммит, менявший файлы приложения.
       # Та же формула в publish-web-update.yml, чтобы APK не качал сам себя.
       - name: Compute web version
-        run: echo "WEB_VERSION=$(git log -1 --format=%h -- index.html manifest.json icon.png)" >> $GITHUB_ENV
+        run: |
+          echo "WEB_VERSION=$(git log -1 --format=%h -- index.html manifest.json icon.png)" >> $GITHUB_ENV
+          echo "WEB_TIME=$(git log -1 --format=%ct -- index.html manifest.json icon.png)" >> $GITHUB_ENV
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -87,6 +89,13 @@ jobs:
                   f.write(xml)
           EOF
 
+      # Старые Android (10 и ниже) просят разрешение на запись в папку «Документы».
+      - name: Allow saving Excel to Documents on old Android
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          grep -q WRITE_EXTERNAL_STORAGE "$M" || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />\n</manifest>#' "$M"
+          grep -n "uses-permission" "$M"
+
       # Один и тот же ключ подписи при каждой сборке.
       # Без этого GitHub каждый раз создаёт новый ключ, SHA-1 меняется,
       # и вход через Google на Android падает с ошибкой 10 (DEVELOPER_ERROR).
@@ -106,6 +115,13 @@ jobs:
           }
           EOF
 
+      # Номер версии APK растёт с каждой сборкой. Тогда после установки нового APK
+      # автообновление сбрасывает старую скачанную веб-часть и запускает встроенную.
+      - name: Set APK version from build number
+        run: |
+          sed -i -E "s/versionCode [0-9]+/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+          grep -nE "versionCode|versionName" android/app/build.gradle
+
       - name: Build Debug APK
         run: |
           cd android
@@ -124,8 +140,16 @@ jobs:
             exit 1
           fi
 
+      # Имя файла с датой и временем сборки по Алматы, чтобы было видно, какая версия свежая.
+      # (Время изменения файла внутри архива GitHub ставит по UTC, это на 5 часов меньше.)
+      - name: Name APK by build time
+        run: |
+          STAMP=$(TZ=Asia/Almaty date +%Y-%m-%d_%H-%M)
+          echo "APK_NAME=Trax_${STAMP}" >> $GITHUB_ENV
+          cp android/app/build/outputs/apk/debug/app-debug.apk "Trax_${STAMP}.apk"
+
       - name: Upload Trax.apk
         uses: actions/upload-artifact@v4
         with:
-          name: Trax-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: ${{ env.APK_NAME }}
+          path: ${{ env.APK_NAME }}.apk
