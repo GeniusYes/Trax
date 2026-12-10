@@ -131,8 +131,16 @@ jobs:
             exit 1
           fi
 
+      # Имя файла с датой и временем сборки по Алматы, чтобы было видно, какая версия свежая.
+      # (Время изменения файла внутри архива GitHub ставит по UTC, это на 5 часов меньше.)
+      - name: Name APK by build time
+        run: |
+          STAMP=$(TZ=Asia/Almaty date +%Y-%m-%d_%H-%M)
+          echo "APK_NAME=Trax_${STAMP}" >> $GITHUB_ENV
+          cp android/app/build/outputs/apk/debug/app-debug.apk "Trax_${STAMP}.apk"
+
       - name: Upload Trax.apk
         uses: actions/upload-artifact@v4
         with:
-          name: Trax-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: ${{ env.APK_NAME }}
+          path: ${{ env.APK_NAME }}.apk
