@@ -2240,7 +2240,8 @@ async function signInWithGoogle(notify = true) {
         const manifest = await res.json();
         if (!manifest || !manifest.version || !manifest.url) return;
         if (manifest.version === WEB_VERSION) return;
-        if (manifest.time && WEB_TIME && Number(manifest.time) <= WEB_TIME) return;
+        // Без отметки времени (старые публикации) или не новее встроенной версии: не трогаем.
+        if (WEB_TIME && !(Number(manifest.time) > WEB_TIME)) return;
 
         let bundle = null;
         try {
