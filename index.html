@@ -173,6 +173,7 @@
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <span id="currentCycleTitle" class="text-xs font-extrabold uppercase tracking-wider text-[#A3FF12]">АБОНЕМЕНТ №1</span>
+            <span id="currentCycleNote" class="text-xs font-semibold text-white hidden"></span>
             <span id="currentCycleStartBadge" class="text-xs font-medium text-gray-300 bg-[#1E2126] px-2.5 py-0.5 rounded-md hidden"></span>
           </div>
           <div class="mt-2 flex items-baseline gap-3">
@@ -341,6 +342,12 @@
         <div class="tdbox"><div class="tw" id="newCycleTotalWheel" data-ih="34"></div></div>
       </div>
 
+      <div>
+        <label class="block text-[11px] text-[#8E95A2] mb-1">Подпись (необязательно)</label>
+        <input id="newCycleNoteInput" type="text" maxlength="40" placeholder="Например: тренер Аня, улица, Алматы"
+          class="w-full px-3.5 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-base text-white placeholder-[#6B7280] focus:outline-none focus:border-[#A3FF12]" />
+      </div>
+
       <div class="grid grid-cols-2 gap-2.5 pt-1">
         <button onclick="closeNewCycleModal()" class="py-3.5 rounded-xl bg-[#1E2126] text-gray-300 font-bold text-sm">Отмена</button>
         <button onclick="confirmNewCycle()" class="py-3.5 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm">Создать</button>
@@ -363,6 +370,12 @@
         <label class="block text-[11px] text-[#8E95A2] mb-1">Всего тренировок в абонементе</label>
         <input id="editCycleTotal" type="hidden" />
         <div class="tdbox"><div class="tw" id="editCycleTotalWheel" data-ih="34"></div></div>
+      </div>
+
+      <div>
+        <label class="block text-[11px] text-[#8E95A2] mb-1">Подпись (необязательно)</label>
+        <input id="editCycleNoteInput" type="text" maxlength="40" placeholder="Например: тренер Аня, улица, Алматы"
+          class="w-full px-3.5 py-3 rounded-xl bg-[#1E2126] border border-[#2C313A] text-base text-white placeholder-[#6B7280] focus:outline-none focus:border-[#A3FF12]" />
       </div>
 
       <button id="btnAddWorkoutToHistoryCycle" onclick="addWorkoutInsideHistoryCycle()"
@@ -1538,6 +1551,9 @@ async function signInWithGoogle(notify = true) {
       const left = Math.max(0, total - done);
 
       document.getElementById('currentCycleTitle').textContent = `АБОНЕМЕНТ №${cur.number}`;
+      const noteEl = document.getElementById('currentCycleNote');
+      noteEl.textContent = cur.note || '';
+      noteEl.classList.toggle('hidden', !cur.note);
 
       const startBadge = document.getElementById('currentCycleStartBadge');
       if (cur.workouts.length > 0) {
@@ -1708,7 +1724,7 @@ async function signInWithGoogle(notify = true) {
                 <span class="text-sm font-extrabold text-white whitespace-nowrap">Абонемент №${cycle.number}</span>
                 <svg class="w-3.5 h-3.5 shrink-0 text-gray-500 transition-transform ${isExpanded ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
               </div>
-              <div class="text-[11px] text-[#8E95A2] mt-0.5 whitespace-nowrap overflow-hidden text-ellipsis">${rangeText}</div>
+              <div class="text-[11px] text-[#8E95A2] mt-0.5 whitespace-nowrap overflow-hidden text-ellipsis">${cycle.note ? `<span class="text-[#A3FF12] font-semibold">${escapeHtml(cycle.note)}</span> · ` : ''}${rangeText}</div>
             </div>
             <div class="flex flex-col items-end gap-0.5 shrink-0">
               <span onclick="toggleExpandHistory('${cycle.id}')" class="text-sm font-extrabold text-white tabular-nums cursor-pointer leading-none pt-1">${cycle.workouts.length}/${cycle.total}</span>
@@ -1931,6 +1947,7 @@ async function signInWithGoogle(notify = true) {
       const nextNum = state.history.length + 2;
       document.getElementById('newCycleAutoBadge').textContent = `АБОНЕМЕНТ №${nextNum}`;
       document.getElementById('newCycleTotalInput').value = state.current.total;
+      document.getElementById('newCycleNoteInput').value = state.current.note || '';
       document.getElementById('newCycleModal').classList.remove('hidden');
       numWheelSync('newCycleTotalInput');
       takeSnapshot('newCycleModal');
@@ -1950,6 +1967,7 @@ async function signInWithGoogle(notify = true) {
         id: 'cycle_' + Date.now(),
         number: state.history.length + 1,
         total,
+        note: document.getElementById('newCycleNoteInput').value.trim().slice(0, 40),
         workouts: []
       };
       saveState();
@@ -1972,6 +1990,7 @@ async function signInWithGoogle(notify = true) {
       editingCycleTarget = 'current';
       document.getElementById('editCycleReadonlyNum').textContent = `АБОНЕМЕНТ №${state.current.number}`;
       document.getElementById('editCycleTotal').value = state.current.total;
+      document.getElementById('editCycleNoteInput').value = state.current.note || '';
       document.getElementById('btnAddWorkoutToHistoryCycle').classList.add('hidden');
       document.getElementById('editCycleModal').classList.remove('hidden');
       numWheelSync('editCycleTotal');
@@ -1984,6 +2003,7 @@ async function signInWithGoogle(notify = true) {
       editingCycleTarget = cycleId;
       document.getElementById('editCycleReadonlyNum').textContent = `АБОНЕМЕНТ №${cycle.number}`;
       document.getElementById('editCycleTotal').value = cycle.total;
+      document.getElementById('editCycleNoteInput').value = cycle.note || '';
       document.getElementById('btnAddWorkoutToHistoryCycle').classList.remove('hidden');
       document.getElementById('editCycleModal').classList.remove('hidden');
       numWheelSync('editCycleTotal');
@@ -2002,6 +2022,7 @@ async function signInWithGoogle(notify = true) {
       if (!isNaN(total) && total >= Math.max(1, cycle.workouts.length)) {
         cycle.total = Math.min(60, total);
       }
+      cycle.note = document.getElementById('editCycleNoteInput').value.trim().slice(0, 40);
 
       saveState();
       closeEditCycleModal();
@@ -2062,23 +2083,23 @@ async function signInWithGoogle(notify = true) {
       }
 
       const chosenCycles = state.history.filter(c => selectedHistoryIds.has(c.id));
-      const rows = [['Абонемент №', 'Период', 'Тренировка №', 'Дата', 'Время', 'Комментарий']];
+      const rows = [['Абонемент №', 'Подпись', 'Период', 'Тренировка №', 'Дата', 'Время', 'Комментарий']];
       const textBlocks = [];
 
       chosenCycles.forEach(cycle => {
         const range = getCycleDateRange(cycle);
-        const titleLine = `Абонемент №${cycle.number} (${range}) — ${cycle.workouts.length}/${cycle.total}`;
+        const titleLine = `Абонемент №${cycle.number}${cycle.note ? ` «${cycle.note}»` : ''} (${range}) — ${cycle.workouts.length}/${cycle.total}`;
         const lines = [titleLine];
 
         if (cycle.workouts.length === 0) {
-          rows.push([cycle.number, range, '-', '-', '-', 'Нет тренировок']);
+          rows.push([cycle.number, cycle.note || '', range, '-', '-', '-', 'Нет тренировок']);
           lines.push('  Нет записанных тренировок');
         } else {
           cycle.workouts.forEach((w, idx) => {
             const d = new Date(w.date);
             const dateStr = `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`;
             const timeStr = formatTime(w.date);
-            rows.push([cycle.number, range, idx + 1, dateStr, timeStr, w.comment || '']);
+            rows.push([cycle.number, cycle.note || '', range, idx + 1, dateStr, timeStr, w.comment || '']);
 
             let line = `${idx + 1}. ${formatShortDate(w.date)} в ${timeStr}`;
             if (w.comment) {
@@ -2137,7 +2158,7 @@ async function signInWithGoogle(notify = true) {
 
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.aoa_to_sheet(cachedExport.rows);
-      ws['!cols'] = [{ wch: 14 }, { wch: 24 }, { wch: 14 }, { wch: 12 }, { wch: 8 }, { wch: 34 }];
+      ws['!cols'] = [{ wch: 14 }, { wch: 18 }, { wch: 24 }, { wch: 14 }, { wch: 12 }, { wch: 8 }, { wch: 34 }];
       XLSX.utils.book_append_sheet(wb, ws, 'Тренировки');
 
       if (capPlugin('Filesystem')) {
@@ -2290,8 +2311,8 @@ async function signInWithGoogle(notify = true) {
     const formSnapshots = {};
     function formState(id) {
       if (id === 'workoutModal') return JSON.stringify([PK.y, PK.m, PK.d, PK.h, PK.mi, document.getElementById('wmCommentInput').value]);
-      if (id === 'newCycleModal') return String(document.getElementById('newCycleTotalInput').value);
-      if (id === 'editCycleModal') return String(document.getElementById('editCycleTotal').value);
+      if (id === 'newCycleModal') return document.getElementById('newCycleTotalInput').value + '|' + document.getElementById('newCycleNoteInput').value;
+      if (id === 'editCycleModal') return document.getElementById('editCycleTotal').value + '|' + document.getElementById('editCycleNoteInput').value;
       return '';
     }
     function takeSnapshot(id) { formSnapshots[id] = formState(id); }
