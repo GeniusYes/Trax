@@ -11,10 +11,18 @@
       "scopes": [
         "profile",
         "email",
-        "https://www.googleapis.com/auth/drive.file"
+        "https://www.googleapis.com/auth/drive.file",
+        "https://www.googleapis.com/auth/drive.appdata"
       ],
       "serverClientId": "40855097002-9cjvld1k8m0pr392tv7t2of63f6n4ehi.apps.googleusercontent.com",
       "forceCodeForRefreshToken": true
+    },
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "statsUrl": "",
+      "channelUrl": "",
+      "updateUrl": "",
+      "appReadyTimeout": 15000
     }
   }
 }

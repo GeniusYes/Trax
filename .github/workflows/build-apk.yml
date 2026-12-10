@@ -12,6 +12,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Версия веб-части = последний коммит, менявший файлы приложения.
+      # Та же формула в publish-web-update.yml, чтобы APK не качал сам себя.
+      - name: Compute web version
+        run: echo "WEB_VERSION=$(git log -1 --format=%h -- index.html manifest.json icon.png)" >> $GITHUB_ENV
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

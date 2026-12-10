@@ -415,7 +415,7 @@
       </div>
 
       <p class="text-xs text-[#8E95A2] leading-relaxed">
-        Войдите в свой Google-аккаунт. Приложение создаст на вашем Google Диске папку <span class="text-white font-semibold">Trax_Workout_Tracker</span> и будет автоматически сохранять туда всю историю тренировок. В офлайн-режиме данные накапливаются на устройстве и отправляются в облако при появлении сети.
+        Войдите в свой Google-аккаунт. История тренировок будет храниться на вашем Google Диске в скрытой папке приложения, где её нельзя случайно удалить. Раз в неделю резервная копия кладётся в папку <span class="text-white font-semibold">Trax_Workout_Tracker</span>. В офлайн-режиме данные накапливаются на устройстве и отправляются в облако при появлении сети.
       </p>
 
       <div class="p-3.5 rounded-2xl bg-[#1E2126] border border-[#2C313A] space-y-1.5">
@@ -461,6 +461,7 @@
   <script>
     const GOOGLE_CLIENT_ID = '40855097002-9cjvld1k8m0pr392tv7t2of63f6n4ehi.apps.googleusercontent.com';
     const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+    const APPDATA_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
     const DRIVE_FOLDER_NAME = 'Trax_Workout_Tracker';
     const DRIVE_FILE_NAME = 'trax_data.json';
 
@@ -561,7 +562,7 @@
             await gAuth.initialize({
               clientId: GOOGLE_CLIENT_ID,
               serverClientId: GOOGLE_CLIENT_ID,
-              scopes: ['profile', 'email', DRIVE_SCOPE],
+              scopes: ['profile', 'email', DRIVE_SCOPE, APPDATA_SCOPE],
               grantOfflineAccess: true
             });
           } catch (e) {}
@@ -573,7 +574,7 @@
       if (!window.google || !google.accounts || !google.accounts.oauth2) return false;
       tokenClient = google.accounts.oauth2.initTokenClient({
         client_id: GOOGLE_CLIENT_ID,
-        scope: DRIVE_SCOPE,
+        scope: `${DRIVE_SCOPE} ${APPDATA_SCOPE}`,
         callback: (resp) => {
           if (resp && resp.access_token) {
             cloudMeta.connected = true;
@@ -794,7 +795,7 @@ async function signInWithGoogle(notify = true) {
           const d = new Date(cloudMeta.lastSyncedAt);
           infoEl.textContent = `Последняя синхронизация: ${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
         } else {
-          infoEl.textContent = 'Папка: Trax_Workout_Tracker / trax_data.json';
+          infoEl.textContent = 'Данные хранятся в скрытой папке приложения на Диске';
         }
       } else {
         statusEl.textContent = 'Аккаунт: не подключён';
@@ -881,44 +882,65 @@ async function signInWithGoogle(notify = true) {
       return cloudMeta.folderId;
     }
 
-    async function findDriveDataFile(token, folderId) {
-      if (cloudMeta.fileId) {
-        const check = await fetch(`https://www.googleapis.com/drive/v3/files/${cloudMeta.fileId}?fields=id,trashed`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+    // ==================== ХРАНЕНИЕ НА ДИСКЕ ====================
+    // Основные данные лежат в скрытой папке приложения на Google Диске (appDataFolder):
+    // пользователь не видит этот файл и не может случайно его удалить.
+    // Раз в неделю в видимую папку Trax_Workout_Tracker кладётся резервная копия.
+    const BACKUP_PREFIX = 'trax_backup_';
+    const BACKUP_KEEP = 5;
+    const BACKUP_EVERY_MS = 7 * 24 * 60 * 60 * 1000;
+
+    class DriveScopeError extends Error {}
+
+    async function driveFetch(token, url, options = {}) {
+      const res = await fetch(url, {
+        ...options,
+        headers: { Authorization: `Bearer ${token}`, ...(options.headers || {}) }
+      });
+      if (res.status === 401 || res.status === 403) {
+        let reason = '';
+        try { reason = JSON.stringify(await res.clone().json()); } catch (e) {}
+        if (res.status === 401 || /insufficient|scope/i.test(reason)) throw new DriveScopeError(reason || 'auth');
+      }
+      return res;
+    }
+
+    async function findDriveDataFile(token) {
+      if (cloudMeta.appFileId) {
+        const check = await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${cloudMeta.appFileId}?fields=id,trashed`);
         if (check.ok) {
           const info = await check.json();
-          if (info && !info.trashed) return cloudMeta.fileId;
+          if (info && !info.trashed) return cloudMeta.appFileId;
         }
       }
-
-      const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and '${folderId}' in parents and trashed=false`);
-      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&spaces=drive`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!res.ok) return null;
+      const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+      const res = await driveFetch(token, `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&spaces=appDataFolder`);
+      if (!res.ok) throw new Error('appData search failed');
       const data = await res.json();
       if (data.files && data.files.length > 0) {
-        cloudMeta.fileId = data.files[0].id;
+        cloudMeta.appFileId = data.files[0].id;
         saveCloudMeta();
-        return cloudMeta.fileId;
+        return cloudMeta.appFileId;
       }
       return null;
     }
 
+    // Старые версии хранили данные открытым файлом trax_data.json в видимой папке.
+    async function findLegacyDataFile(token) {
+      const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+      const res = await driveFetch(token, `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,parents)&spaces=drive`);
+      if (!res.ok) return null;
+      const data = await res.json();
+      return (data.files && data.files.length > 0) ? data.files[0].id : null;
+    }
+
     async function readDriveDataFile(token, fileId) {
-      const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const res = await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
       if (!res.ok) return null;
       return await res.json();
     }
 
-    async function writeDriveDataFile(token, folderId, existingFileId, contentObj) {
-      const metadata = existingFileId
-        ? { name: DRIVE_FILE_NAME, mimeType: 'application/json' }
-        : { name: DRIVE_FILE_NAME, mimeType: 'application/json', parents: [folderId] };
-
+    async function uploadJsonFile(token, existingFileId, metadata, contentObj) {
       const boundary = '-------trax_drive_sync_boundary';
       const body =
         `--${boundary}\r\n` +
@@ -928,23 +950,91 @@ async function signInWithGoogle(notify = true) {
         `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
         `${JSON.stringify(contentObj)}\r\n` +
         `--${boundary}--`;
-
       const url = existingFileId
         ? `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=multipart`
         : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
-
-      const res = await fetch(url, {
+      const res = await driveFetch(token, url, {
         method: existingFileId ? 'PATCH' : 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': `multipart/related; boundary="${boundary}"`
-        },
+        headers: { 'Content-Type': `multipart/related; boundary="${boundary}"` },
         body
       });
       if (!res.ok) throw new Error('File upload failed');
-      const saved = await res.json();
-      cloudMeta.fileId = saved.id;
+      return await res.json();
+    }
+
+    async function writeDriveDataFile(token, existingFileId, contentObj) {
+      const metadata = existingFileId
+        ? { name: DRIVE_FILE_NAME, mimeType: 'application/json' }
+        : { name: DRIVE_FILE_NAME, mimeType: 'application/json', parents: ['appDataFolder'] };
+      const saved = await uploadJsonFile(token, existingFileId, metadata, contentObj);
+      cloudMeta.appFileId = saved.id;
       saveCloudMeta();
+    }
+
+    function backupName() {
+      const d = new Date();
+      return `${BACKUP_PREFIX}${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}.json`;
+    }
+
+    // Переносит данные из старого видимого файла (один раз) и превращает его в резервную копию.
+    async function migrateLegacyFile(token) {
+      const legacyId = await findLegacyDataFile(token);
+      if (!legacyId) return null;
+      const legacy = await readDriveDataFile(token, legacyId);
+      try {
+        await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${legacyId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: backupName() })
+        });
+        cloudMeta.lastBackupAt = Date.now();
+        saveCloudMeta();
+      } catch (e) {
+        if (e instanceof DriveScopeError) throw e;
+      }
+      return legacy;
+    }
+
+    async function maybeWeeklyBackup(token, contentObj) {
+      if (cloudMeta.lastBackupAt && Date.now() - cloudMeta.lastBackupAt < BACKUP_EVERY_MS) return;
+      const payload = contentObj && contentObj.payload;
+      if (!payload || (!payload.history?.length && !payload.current?.workouts?.length)) return;
+      try {
+        const folderId = await ensureDriveFolder(token);
+        await uploadJsonFile(token, null, { name: backupName(), mimeType: 'application/json', parents: [folderId] }, contentObj);
+        cloudMeta.lastBackupAt = Date.now();
+        saveCloudMeta();
+
+        const q = encodeURIComponent(`name contains '${BACKUP_PREFIX}' and '${folderId}' in parents and trashed=false`);
+        const res = await driveFetch(token, `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,createdTime)&orderBy=createdTime desc&spaces=drive`);
+        if (res.ok) {
+          const files = (await res.json()).files || [];
+          for (const f of files.slice(BACKUP_KEEP)) {
+            await driveFetch(token, `https://www.googleapis.com/drive/v3/files/${f.id}`, { method: 'DELETE' });
+          }
+        }
+      } catch (e) {
+        if (e instanceof DriveScopeError) throw e;
+      }
+    }
+
+    function handleDriveAuthError() {
+      cloudMeta.accessToken = '';
+      cloudMeta.tokenExpiresAt = 0;
+      cloudMeta.needsRelogin = true;
+      saveCloudMeta();
+      showToast('Войдите в Google заново, чтобы продолжить синхронизацию');
+    }
+
+    function applyRemote(remote) {
+      state = remote.payload;
+      renumberAllCycles();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      cloudMeta.updatedAt = Number(remote.updatedAt);
+      cloudMeta.pendingPush = false;
+      cloudMeta.lastSyncedAt = Date.now();
+      saveCloudMeta();
+      render();
     }
 
     async function syncWithDrive(notify = false) {
@@ -959,6 +1049,14 @@ async function signInWithGoogle(notify = true) {
       }
     }
 
+    // Возвращает { fileId, remote }: файл в скрытой папке и его содержимое
+    // (или содержимое старого видимого файла, если переносим впервые).
+    async function loadRemote(token) {
+      const fileId = await findDriveDataFile(token);
+      if (fileId) return { fileId, remote: await readDriveDataFile(token, fileId) };
+      return { fileId: null, remote: await migrateLegacyFile(token) };
+    }
+
     async function pushToDrive(notify = false) {
       if (!cloudMeta.connected || !navigator.onLine || isSyncing) return;
       isSyncing = true;
@@ -968,37 +1066,27 @@ async function signInWithGoogle(notify = true) {
         const token = await getValidDriveToken(false);
         if (!token) return;
 
-        const folderId = await ensureDriveFolder(token);
-        const fileId = await findDriveDataFile(token, folderId);
-
-        if (fileId) {
-          const remote = await readDriveDataFile(token, fileId);
-          if (remote && remote.payload && Number(remote.updatedAt) > (cloudMeta.updatedAt || 0)) {
-            state = remote.payload;
-            renumberAllCycles();
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-            cloudMeta.updatedAt = Number(remote.updatedAt);
-            cloudMeta.pendingPush = false;
-            cloudMeta.lastSyncedAt = Date.now();
-            saveCloudMeta();
-            render();
-            if (notify) showToast('Загружена свежая версия с Диска');
-            return;
-          }
+        const { fileId, remote } = await loadRemote(token);
+        if (remote && remote.payload && Number(remote.updatedAt) > (cloudMeta.updatedAt || 0)) {
+          if (!fileId) await writeDriveDataFile(token, null, remote);
+          applyRemote(remote);
+          if (notify) showToast('Загружена свежая версия с Диска');
+          return;
         }
 
         const stamp = cloudMeta.updatedAt || Date.now();
-        await writeDriveDataFile(token, folderId, fileId, {
-          updatedAt: stamp,
-          payload: state
-        });
+        const content = { updatedAt: stamp, payload: state };
+        await writeDriveDataFile(token, fileId, content);
 
         cloudMeta.updatedAt = stamp;
         cloudMeta.pendingPush = false;
+        cloudMeta.needsRelogin = false;
         cloudMeta.lastSyncedAt = Date.now();
         saveCloudMeta();
+        await maybeWeeklyBackup(token, content);
         if (notify) showToast('Сохранено на Google Диск');
       } catch (e) {
+        if (e instanceof DriveScopeError) handleDriveAuthError();
       } finally {
         isSyncing = false;
         updateSyncBadge();
@@ -1014,40 +1102,38 @@ async function signInWithGoogle(notify = true) {
         const token = await getValidDriveToken(false);
         if (!token) return;
 
-        const folderId = await ensureDriveFolder(token);
-        const fileId = await findDriveDataFile(token, folderId);
+        const { fileId, remote } = await loadRemote(token);
 
-        if (!fileId) {
+        if (!remote || !remote.payload) {
           if (state.current.workouts.length > 0 || state.history.length > 0) {
             isSyncing = false;
             cloudMeta.pendingPush = true;
-            cloudMeta.updatedAt = Date.now();
+            cloudMeta.updatedAt = cloudMeta.updatedAt || Date.now();
             saveCloudMeta();
             await pushToDrive(notify);
             return;
           }
           cloudMeta.lastSyncedAt = Date.now();
           saveCloudMeta();
-          if (notify) showToast('Папка создана, данных пока нет');
+          if (notify) showToast('Подключено, данных пока нет');
           return;
         }
 
-        const remote = await readDriveDataFile(token, fileId);
-        if (remote && remote.payload && Number(remote.updatedAt) > (cloudMeta.updatedAt || 0)) {
-          state = remote.payload;
-          renumberAllCycles();
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          cloudMeta.updatedAt = Number(remote.updatedAt);
-          cloudMeta.lastSyncedAt = Date.now();
-          saveCloudMeta();
-          render();
+        if (!fileId) await writeDriveDataFile(token, null, remote);
+
+        if (Number(remote.updatedAt) > (cloudMeta.updatedAt || 0)) {
+          applyRemote(remote);
           if (notify) showToast('Данные загружены с Google Диска');
         } else {
           cloudMeta.lastSyncedAt = Date.now();
           saveCloudMeta();
           if (notify) showToast('Данные на Диске актуальны');
         }
+        cloudMeta.needsRelogin = false;
+        saveCloudMeta();
+        await maybeWeeklyBackup(token, { updatedAt: cloudMeta.updatedAt, payload: state });
       } catch (e) {
+        if (e instanceof DriveScopeError) handleDriveAuthError();
       } finally {
         isSyncing = false;
         updateSyncBadge();
@@ -1928,11 +2014,54 @@ async function signInWithGoogle(notify = true) {
       }[s]));
     }
 
+    // ==================== АВТООБНОВЛЕНИЕ (без переустановки APK) ====================
+    // Версия подставляется при сборке. Приложение на телефоне раз при запуске
+    // смотрит, нет ли на GitHub Pages новой версии, тихо скачивает её
+    // и включает при следующем открытии приложения.
+    const WEB_VERSION = '__WEB_VERSION__';
+    const UPDATE_MANIFEST_URL = 'https://geniusyes.github.io/Trax/updates/version.json';
+
+    function getUpdater() {
+      try {
+        return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorUpdater) || null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function checkForAppUpdate() {
+      if (!isNativeCapacitor()) return;
+      const updater = getUpdater();
+      if (!updater) return;
+      // Сообщаем, что текущая версия запустилась нормально (иначе плагин откатит её назад).
+      try { await updater.notifyAppReady(); } catch (e) {}
+      if (!navigator.onLine) return;
+      try {
+        const res = await fetch(`${UPDATE_MANIFEST_URL}?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const manifest = await res.json();
+        if (!manifest || !manifest.version || !manifest.url) return;
+        if (manifest.version === WEB_VERSION) return;
+
+        let bundle = null;
+        try {
+          const list = await updater.list();
+          bundle = (list && list.bundles || []).find(b => b.version === manifest.version && b.status === 'success') || null;
+        } catch (e) {}
+        if (!bundle) bundle = await updater.download({ url: manifest.url, version: manifest.version });
+        if (bundle && bundle.id) {
+          await updater.next({ id: bundle.id });
+          showToast('Обновление загружено, включится при следующем запуске');
+        }
+      } catch (e) {}
+    }
+
     // ==================== INIT ====================
     buildWheel('wmHourWheel', 23, 'hour');
     buildWheel('wmMinWheel', 59, 'min');
     render();
     window.addEventListener('load', () => {
+      checkForAppUpdate();
       initGoogleTokenClient();
       if (cloudMeta.connected) syncWithDrive(false);
     });
