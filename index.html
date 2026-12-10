@@ -2214,6 +2214,9 @@ async function signInWithGoogle(notify = true) {
     // смотрит, нет ли на GitHub Pages новой версии, тихо скачивает её
     // и включает при следующем открытии приложения.
     const WEB_VERSION = '__WEB_VERSION__';
+    // Время коммита этой веб-части (секунды). Обновление ставим, только если оно новее,
+    // иначе APK, собранный из ветки, откатывался бы на старую версию из main.
+    const WEB_TIME = Number('__WEB_TIME__') || 0;
     const UPDATE_MANIFEST_URL = 'https://geniusyes.github.io/Trax/updates/version.json';
 
     function getUpdater() {
@@ -2237,6 +2240,7 @@ async function signInWithGoogle(notify = true) {
         const manifest = await res.json();
         if (!manifest || !manifest.version || !manifest.url) return;
         if (manifest.version === WEB_VERSION) return;
+        if (manifest.time && WEB_TIME && Number(manifest.time) <= WEB_TIME) return;
 
         let bundle = null;
         try {
