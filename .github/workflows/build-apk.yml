@@ -39,6 +39,17 @@ jobs:
           npx capacitor-assets generate --android --iconBackgroundColor '#0B0C0E' --iconBackgroundColorDark '#0B0C0E' --splashBackgroundColor '#0B0C0E' --splashBackgroundColorDark '#0B0C0E'
           npx cap sync android
 
+      # Плагин входа берёт токен только для "profile email", и Android отдаёт
+      # закэшированный старый токен без новых разрешений Диска. Просим токен
+      # сразу со всеми нужными разрешениями.
+      - name: Request Drive scopes in GoogleAuth access token
+        run: |
+          F=$(find node_modules/@codetrix-studio/capacitor-google-auth/android -name GoogleAuth.java | head -n 1)
+          grep -q '"oauth2:profile email"' "$F"
+          sed -i 's#"oauth2:profile email"#"oauth2:profile email https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.appdata"#' "$F"
+          grep -n 'oauth2:' "$F"
+          npx cap sync android
+
       - name: Configure GoogleAuth in MainActivity and strings.xml
         run: |
           MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
