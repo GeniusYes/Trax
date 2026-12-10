@@ -117,6 +117,24 @@ jobs:
 
       # Номер версии APK растёт с каждой сборкой. Тогда после установки нового APK
       # автообновление сбрасывает старую скачанную веб-часть и запускает встроенную.
+      # Шторка сверху и панель навигации снизу всегда чёрные, даже при светлой теме телефона.
+      - name: Black status and navigation bars
+        run: |
+          python3 - <<'PY'
+          import re
+          p = 'android/app/src/main/res/values/styles.xml'
+          s = open(p).read()
+          items = ('<item name="android:statusBarColor">#000000</item>'
+                   '<item name="android:navigationBarColor">#000000</item>'
+                   '<item name="android:windowLightStatusBar">false</item>'
+                   '<item name="android:windowLightNavigationBar">false</item>'
+                   '<item name="android:forceDarkAllowed">false</item>')
+          s, n = re.subn(r'(<style name="AppTheme[^"]*"[^>]*>)', r'\1' + items, s)
+          assert n >= 2, n
+          open(p, 'w').write(s)
+          PY
+          cat android/app/src/main/res/values/styles.xml
+
       - name: Set APK version from build number
         run: |
           sed -i -E "s/versionCode [0-9]+/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]*\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle

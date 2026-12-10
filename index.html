@@ -2,9 +2,8 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="color-scheme" content="dark light" />
-  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#000000" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Trax — Трекер тренировок</title>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -21,14 +20,10 @@
       --accent-border: rgba(163, 255, 18, 0.45);
       --text-main: #F3F4F6;
       --text-muted: #8E95A2;
-      /* Фон страницы и надписи вне плиток: следуют теме телефона */
+      /* Приложение всегда тёмное, даже при светлой теме телефона */
       --page-bg: #000000;
       --page-title: #FFFFFF;
       color-scheme: dark;
-    }
-    @media (prefers-color-scheme: light) {
-      :root { --page-bg: #FFFFFF; --page-title: #0B0C0E; color-scheme: light; }
-      .card { box-shadow: 0 2px 10px rgba(0,0,0,.08); }
     }
     html { background-color: var(--page-bg); overscroll-behavior-y: none; }
     .page-title { color: var(--page-title); }
