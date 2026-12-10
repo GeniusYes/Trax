@@ -87,6 +87,13 @@ jobs:
                   f.write(xml)
           EOF
 
+      # Старые Android (10 и ниже) просят разрешение на запись в папку «Документы».
+      - name: Allow saving Excel to Documents on old Android
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          grep -q WRITE_EXTERNAL_STORAGE "$M" || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />\n</manifest>#' "$M"
+          grep -n "uses-permission" "$M"
+
       # Один и тот же ключ подписи при каждой сборке.
       # Без этого GitHub каждый раз создаёт новый ключ, SHA-1 меняется,
       # и вход через Google на Android падает с ошибкой 10 (DEVELOPER_ERROR).
