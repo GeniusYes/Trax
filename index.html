@@ -2,6 +2,9 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Trax — Трекер тренировок</title>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -18,7 +21,22 @@
       --accent-border: rgba(163, 255, 18, 0.45);
       --text-main: #F3F4F6;
       --text-muted: #8E95A2;
+      /* Фон страницы и надписи вне плиток: следуют теме телефона */
+      --page-bg: #000000;
+      --page-title: #FFFFFF;
+      color-scheme: dark;
     }
+    @media (prefers-color-scheme: light) {
+      :root { --page-bg: #FFFFFF; --page-title: #0B0C0E; color-scheme: light; }
+      .card { box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+    }
+    html { background-color: var(--page-bg); overscroll-behavior-y: none; }
+    .page-title { color: var(--page-title); }
+    #syncDot { border-color: var(--page-bg) !important; }
+    #ptr { position: fixed; top: 0; left: 50%; z-index: 40; width: 40px; height: 40px; border-radius: 9999px;
+      background: #15171A; border: 1px solid #24282F; display: flex; align-items: center; justify-content: center;
+      transform: translate(-50%, -60px); opacity: 0; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+    #ptr.back { transition: transform .25s ease, opacity .25s ease; }
 
     * {
       box-sizing: border-box;
@@ -27,7 +45,8 @@
     }
 
     body {
-      background-color: var(--bg-main);
+      background-color: var(--page-bg);
+      overscroll-behavior-y: none;
       color: var(--text-main);
       margin: 0;
       padding: 0;
@@ -151,13 +170,18 @@
   </style>
 </head>
 <body class="pb-12">
+  <div id="ptr" aria-hidden="true">
+    <svg class="w-[18px] h-[18px] text-[#A3FF12]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 12a9 9 0 0 1-15.4 6.4L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.4-6.4L21 8"/><path d="M21 3v5h-5"/>
+    </svg>
+  </div>
 
   <div class="max-w-md mx-auto px-4 pt-5 space-y-4">
     <!-- Шапка -->
     <header class="flex items-center justify-between px-1 gap-2">
       <div class="flex items-center gap-2.5">
         <span class="w-3 h-3 rounded-full bg-[#A3FF12] inline-block shadow-[0_0_10px_#A3FF12]"></span>
-        <h1 class="text-2xl font-extrabold tracking-tight text-white">Тренировки</h1>
+        <h1 class="page-title text-2xl font-extrabold tracking-tight">Тренировки</h1>
       </div>
       <button id="syncStatusBtn" onclick="openCloudSettingsModal()" title="Облачная синхронизация" aria-label="Облачная синхронизация"
         class="relative w-10 h-10 rounded-full bg-[#15171A] border border-[#24282F] flex items-center justify-center active:scale-95 transition">
@@ -678,6 +702,7 @@
             if (token) {
               cloudMeta.connected = true;
               cloudMeta.email = (user && user.email) ? user.email : (cloudMeta.email || '');
+              if (user && user.imageUrl) { cloudMeta.avatar = user.imageUrl; cloudMeta.avatarAt = Date.now(); avatarFailed = false; }
               cloudMeta.accessToken = token;
               cloudMeta.tokenExpiresAt = Date.now() + 50 * 60 * 1000;
               saveCloudMeta();
@@ -797,9 +822,11 @@ async function signInWithGoogle(notify = true) {
 
     let avatarFailed = false;
     // Фото аккаунта Google. Если своего фото нет, Google отдаёт кружок с буквой имени.
-    async function refreshAvatar(token) {
-      if (!token || (cloudMeta.avatar && Date.now() - (cloudMeta.avatarAt || 0) < 7 * 864e5)) return;
+    async function refreshAvatar(force = false) {
+      if (!force && !avatarFailed && cloudMeta.avatar && Date.now() - (cloudMeta.avatarAt || 0) < 7 * 864e5) return;
       try {
+        const token = await getValidDriveToken(false);
+        if (!token) return;
         const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: `Bearer ${token}` } });
         if (!res.ok) return;
         const info = await res.json();
@@ -884,6 +911,62 @@ async function signInWithGoogle(notify = true) {
       cloudMeta.pendingPush = true;
       saveCloudMeta();
       await syncWithDrive(true);
+    }
+
+    // Потянуть страницу вниз: синхронизация с Google Диском.
+    async function pullRefreshSync() {
+      if (!cloudMeta.connected) { showToast('Облако не подключено'); return; }
+      if (!navigator.onLine) { showToast('Нет подключения к интернету'); return; }
+      const token = (await getValidDriveToken(false)) || (await getValidDriveToken(true));
+      if (!token) { showToast('Требуется повторный вход в Google'); return; }
+      cloudMeta.pendingPush = true;
+      saveCloudMeta();
+      await syncWithDrive(true);
+    }
+
+    function initPullToRefresh() {
+      const ind = document.getElementById('ptr');
+      const ic = ind.querySelector('svg');
+      const TRIGGER = 64, MAX = 96;
+      let y0 = null, pull = 0, busy = false;
+      const show = (px, rot) => {
+        ind.style.transform = `translate(-50%, ${px - 48}px)`;
+        ind.style.opacity = Math.min(1, px / 40);
+        ic.style.transform = `rotate(${rot}deg)`;
+      };
+      const hide = () => {
+        ind.classList.add('back');
+        ind.style.transform = 'translate(-50%, -60px)';
+        ind.style.opacity = 0;
+        ic.classList.remove('animate-spin');
+      };
+      document.addEventListener('touchstart', (e) => {
+        y0 = null;
+        if (busy || e.touches.length !== 1 || window.scrollY > 0) return;
+        if (e.target.closest('.fixed, .tp-sheet, .tp-veil, #toast')) return;
+        y0 = e.touches[0].clientY; pull = 0;
+        ind.classList.remove('back');
+      }, { passive: true });
+      document.addEventListener('touchmove', (e) => {
+        if (y0 === null) return;
+        const dy = e.touches[0].clientY - y0;
+        if (window.scrollY > 0 || dy <= 0) { pull = 0; show(0, 0); return; }
+        pull = Math.min(MAX, dy * 0.5);
+        show(pull, pull * 4);
+      }, { passive: true });
+      document.addEventListener('touchend', async () => {
+        if (y0 === null) return;
+        y0 = null;
+        if (pull < TRIGGER) { hide(); pull = 0; return; }
+        busy = true;
+        ind.classList.add('back');
+        show(TRIGGER, 0);
+        ic.style.transform = '';
+        ic.classList.add('animate-spin');
+        try { await pullRefreshSync(); } catch (e) {}
+        busy = false; pull = 0;
+        hide();
+      });
     }
 
     async function forcePullFromDrive() {
@@ -1106,7 +1189,7 @@ async function signInWithGoogle(notify = true) {
       } else {
         await pullFromDrive(notify);
       }
-      if (cloudMeta.connected && cloudMeta.accessToken) refreshAvatar(cloudMeta.accessToken);
+      if (cloudMeta.connected) refreshAvatar();
     }
 
     // Возвращает { fileId, remote }: файл в скрытой папке и его содержимое
@@ -2407,7 +2490,11 @@ async function signInWithGoogle(notify = true) {
     }
 
     // ==================== INIT ====================
-    document.getElementById('syncAvatar').onerror = () => { avatarFailed = true; updateSyncBadge(); };
+    document.getElementById('syncAvatar').onerror = () => {
+      // Фото не загрузилось (например, не было сети): показываем значок и попробуем ещё раз при следующей синхронизации.
+      avatarFailed = true; cloudMeta.avatarAt = 0; updateSyncBadge();
+    };
+    initPullToRefresh();
     initPickers();
     initBackHandling();
     initNativeFiles();
