@@ -2,7 +2,7 @@ name: Build Trax APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'claude/**' ]
   workflow_dispatch:
 
 jobs:
@@ -23,6 +23,14 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+
+      # Один и тот же ключ подписи при каждой сборке.
+      # Без этого GitHub каждый раз создаёт новый ключ, SHA-1 меняется,
+      # и вход через Google на Android падает с ошибкой 10 (DEVELOPER_ERROR).
+      - name: Use fixed debug signing key
+        run: |
+          mkdir -p ~/.android
+          cp android-signing/trax-debug.keystore ~/.android/debug.keystore
 
       - name: Install dependencies and build Android project
         run: |
