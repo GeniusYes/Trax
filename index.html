@@ -677,8 +677,9 @@ async function signInWithGoogle(notify = true) {
             showToast('Не удалось выполнить вход в Google');
             return;
           }
+          cloudMeta.connected = true;
           cloudMeta.accessToken = accessToken;
-          cloudMeta.expiresAt = Date.now() + 50 * 60 * 1000;
+          cloudMeta.tokenExpiresAt = Date.now() + 50 * 60 * 1000;
           cloudMeta.email = user?.email || cloudMeta.email;
           saveCloudMeta();
         } else {
@@ -702,9 +703,20 @@ async function signInWithGoogle(notify = true) {
         await syncWithDrive(notify);
       } catch (err) {
         console.error('Google Sign-In Error:', err);
-        const code = err?.code || err?.status || '';
+        const code = String(err?.code || err?.status || '');
         const msg = err?.message || err?.error || JSON.stringify(err);
-        alert(`Ошибка входа Google (${code}): ${msg}`);
+        const text = `${code} ${msg}`;
+        if (/12501|cancel/i.test(text)) {
+          showToast('Вход отменён');
+          return;
+        }
+        if (/\b10\b|DEVELOPER_ERROR/.test(text)) {
+          alert('Ошибка входа Google (10): приложение не зарегистрировано в Google Cloud. Нужно добавить SHA-1 ключа подписи в Android-клиент OAuth (пакет com.trax.workout).');
+        } else if (/\b7\b|NETWORK/i.test(text)) {
+          alert('Ошибка входа Google: нет связи с серверами Google. Проверьте интернет.');
+        } else {
+          alert(`Ошибка входа Google (${code}): ${msg}`);
+        }
         showToast('Не удалось выполнить вход в Google');
       }
     }
