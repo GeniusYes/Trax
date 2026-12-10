@@ -1640,6 +1640,8 @@ async function signInWithGoogle(notify = true) {
           row.classList.remove('workout-flash');
           void row.offsetWidth;
           row.classList.add('workout-flash');
+          // Убираем класс после вспышки, иначе она повторяется при каждом раскрытии раздела.
+          row.addEventListener('animationend', () => row.classList.remove('workout-flash'), { once: true });
         }
       }, 60);
     }
