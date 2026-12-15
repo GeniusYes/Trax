@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/trax_widget_bg"
+    android:padding="12dp">
+
+    <LinearLayout
+        android:id="@+id/tw_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="TRAX"
+            android:textColor="#8E95A2"
+            android:textSize="11sp"
+            android:letterSpacing="0.15"
+            android:fontFamily="sans-serif-medium" />
+
+        <TextView
+            android:id="@+id/tw_count"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textColor="#FFFFFF"
+            android:textSize="15sp"
+            android:fontFamily="sans-serif-medium" />
+    </LinearLayout>
+
+    <!-- Обычное состояние: большая кнопка -->
+    <TextView
+        android:id="@+id/tw_mark"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/trax_widget_btn"
+        android:gravity="center"
+        android:padding="6dp"
+        android:text="Тренировка\nпрошла"
+        android:textColor="#000000"
+        android:textSize="16sp"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="2"
+        android:visibility="visible" />
+
+    <!-- Отмечено сегодня -->
+    <LinearLayout
+        android:id="@+id/tw_marked"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="✓ Отмечено"
+            android:textColor="#A3FF12"
+            android:textSize="18sp"
+            android:fontFamily="sans-serif-medium" />
+
+        <TextView
+            android:id="@+id/tw_marked_sub"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:gravity="center"
+            android:text=""
+            android:textColor="#8E95A2"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tw_undo"
+            android:layout_width="match_parent"
+            android:layout_height="34dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/trax_widget_btn_dark"
+            android:gravity="center"
+            android:text="Отменить"
+            android:textColor="#F3F4F6"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <!-- Абонемент заполнен -->
+    <LinearLayout
+        android:id="@+id/tw_full"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="Абонемент\nзаполнен"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp"
+            android:fontFamily="sans-serif-medium" />
+
+        <TextView
+            android:id="@+id/tw_open"
+            android:layout_width="match_parent"
+            android:layout_height="34dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/trax_widget_btn_dark"
+            android:gravity="center"
+            android:text="Открыть Trax"
+            android:textColor="#F3F4F6"
+            android:textSize="13sp" />
+    </LinearLayout>
+</LinearLayout>

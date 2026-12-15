@@ -68,7 +68,7 @@ jobs:
               )
               code = code.replace(
                   "public class MainActivity extends BridgeActivity {}",
-                  "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        registerPlugin(GoogleAuth.class);\n        super.onCreate(savedInstanceState);\n    }\n}"
+                  "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        registerPlugin(GoogleAuth.class);\n        registerPlugin(TraxWidgetPlugin.class);\n        super.onCreate(savedInstanceState);\n    }\n}"
               )
               with open(p, "w") as f:
                   f.write(code)
@@ -88,6 +88,31 @@ jobs:
               with open(p, "w") as f:
                   f.write(xml)
           EOF
+
+      # Виджет «Тренировка прошла» на домашний экран: код и ресурсы лежат в android-widget/.
+      - name: Add Trax home screen widget
+        run: |
+          cp -r android-widget/java/. android/app/src/main/java/
+          cp -r android-widget/res/. android/app/src/main/res/
+          grep -n "TraxWidgetPlugin" android/app/src/main/java/com/trax/workout/MainActivity.java
+          python3 - <<'PY'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          block = (
+              '        <receiver android:name=".TraxWidget" android:exported="true" android:label="@string/tw_label">\n'
+              '            <intent-filter>\n'
+              '                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n'
+              '            </intent-filter>\n'
+              '            <meta-data android:name="android.appwidget.provider" android:resource="@xml/trax_widget_info" />\n'
+              '        </receiver>\n'
+              '        <service android:name=".TraxSyncJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />\n'
+          )
+          if 'TraxWidget' not in s:
+              assert s.count('</application>') == 1
+              s = s.replace('</application>', block + '    </application>')
+              open(p, 'w').write(s)
+          PY
+          grep -n "Trax" android/app/src/main/AndroidManifest.xml
 
       # Старые Android (10 и ниже) просят разрешение на запись в папку «Документы».
       - name: Allow saving Excel to Documents on old Android
