@@ -1284,7 +1284,7 @@ async function signInWithGoogle(notify = true) {
     });
     window.addEventListener('offline', () => updateSyncBadge());
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') syncWithDrive(false);
+      if (document.visibilityState === 'visible') syncThenApplyWidgetMarks();
     });
 
     // ==================== CORE STATE & DATES ====================
@@ -1690,6 +1690,7 @@ async function signInWithGoogle(notify = true) {
       renderHistory();
       applySectionToggles();
       updateSyncBadge();
+      updateWidgetSummary();
     }
 
     function renderCirclesGrid() {
@@ -2422,6 +2423,77 @@ async function signInWithGoogle(notify = true) {
       });
     }
 
+    // ==================== ВИДЖЕТ НА ДОМАШНЕМ ЭКРАНЕ (Android) ====================
+    // Виджет сам отправляет отметки на Диск. Если не смог (нет сети, нужен вход),
+    // отметки ждут в очереди, и приложение добавляет их при открытии.
+    // Каждая отметка имеет свой id, поэтому повторно она не добавится.
+    let widgetSummaryKey = '';
+    function updateWidgetSummary() {
+      const p = capPlugin('TraxWidget');
+      if (!p) return;
+      const cur = state.current;
+      const ids = cur.workouts.map(w => w.id);
+      const email = cloudMeta.connected ? (cloudMeta.email || '') : '';
+      const key = JSON.stringify([cur.total, email, ids]);
+      if (key === widgetSummaryKey) return;
+      widgetSummaryKey = key;
+      p.setSummary({ done: cur.workouts.length, total: cur.total, email, ids: JSON.stringify(ids) }).catch(() => {});
+    }
+
+    function findWorkoutCycle(id) {
+      if (state.current.workouts.some(w => w.id === id)) return state.current;
+      return state.history.find(c => c.workouts.some(w => w.id === id)) || null;
+    }
+
+    let applyingWidgetMarks = false;
+    async function syncThenApplyWidgetMarks() {
+      if (cloudMeta.connected) {
+        // Сначала свежие данные с Диска (там уже могут быть отметки, отправленные виджетом),
+        // и только потом добавляем оставшиеся, иначе можно затереть отправленное.
+        const before = cloudMeta.lastSyncedAt;
+        await syncWithDrive(false);
+        if (cloudMeta.lastSyncedAt === before) return; // нет сети или синхронизация уже идёт: виджет отправит сам
+      }
+      await applyWidgetMarks();
+    }
+
+    async function applyWidgetMarks() {
+      const p = capPlugin('TraxWidget');
+      if (!p || applyingWidgetMarks) return;
+      applyingWidgetMarks = true;
+      try {
+        let ops = [];
+        try { ops = JSON.parse((await p.getOps()).opsJson || '[]'); } catch (e) { return; }
+        if (!ops.length) return;
+        let changed = false, full = false;
+        const added = new Set();
+        const keys = [];
+        for (const op of ops) {
+          keys.push(`${op.t}:${op.id}`);
+          if (op.t === 'add') {
+            if (findWorkoutCycle(op.id)) continue;
+            if (state.current.workouts.length >= state.current.total) { full = true; continue; }
+            state.current.workouts.push({ id: op.id, date: op.date, comment: '' });
+            changed = true; added.add(op.id);
+          } else if (op.t === 'del') {
+            const cycle = findWorkoutCycle(op.id);
+            if (cycle) { cycle.workouts = cycle.workouts.filter(w => w.id !== op.id); changed = true; }
+            added.delete(op.id);
+          }
+        }
+        if (changed) {
+          state.current.workouts.sort((a, b) => new Date(a.date) - new Date(b.date));
+          saveState();
+          render();
+        }
+        await p.ackOps({ keys: JSON.stringify(keys) });
+        if (full) showToast('Абонемент заполнен: отметка из виджета не добавлена');
+        else if (added.size) showToast(added.size === 1 ? 'Добавлена тренировка из виджета' : `Добавлено тренировок из виджета: ${added.size}`);
+      } finally {
+        applyingWidgetMarks = false;
+      }
+    }
+
     // ==================== ЖЕСТ «НАЗАД» И НЕСОХРАНЁННЫЕ ИЗМЕНЕНИЯ ====================
     const formSnapshots = {};
     function formState(id) {
@@ -2497,7 +2569,7 @@ async function signInWithGoogle(notify = true) {
     window.addEventListener('load', () => {
       checkForAppUpdate();
       initGoogleTokenClient();
-      if (cloudMeta.connected) syncWithDrive(false);
+      syncThenApplyWidgetMarks();
     });
   </script>
 </body>
