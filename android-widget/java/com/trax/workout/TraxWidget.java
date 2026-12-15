@@ -86,7 +86,7 @@ public class TraxWidget extends AppWidgetProvider {
         v.setTextViewText(R.id.tw_count, total > 0 ? done + " из " + total : "");
         v.setOnClickPendingIntent(R.id.tw_header, openApp(ctx));
 
-        v.setViewVisibility(R.id.tw_idle, !marked && !full ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.tw_mark, !marked && !full ? View.VISIBLE : View.GONE);
         v.setViewVisibility(R.id.tw_marked, marked ? View.VISIBLE : View.GONE);
         v.setViewVisibility(R.id.tw_full, full ? View.VISIBLE : View.GONE);
 
