@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Bundle;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -41,8 +42,14 @@ public class TraxWidget extends AppWidgetProvider {
     }
 
     @Override
+    public void onAppWidgetOptionsChanged(Context ctx, AppWidgetManager mgr, int id, Bundle options) {
+        // Пользователь поменял размер виджета: перерисовываем под новый размер.
+        mgr.updateAppWidget(id, build(ctx, mgr, id));
+    }
+
+    @Override
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
-        for (int id : ids) mgr.updateAppWidget(id, build(ctx));
+        for (int id : ids) mgr.updateAppWidget(id, build(ctx, mgr, id));
         // Если отметка застряла (не было сети), пробуем ещё раз.
         if (TraxWidgetStore.getOps(ctx).length() > 0) TraxSyncJob.schedule(ctx);
     }
@@ -51,8 +58,7 @@ public class TraxWidget extends AppWidgetProvider {
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
         int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, TraxWidget.class));
         if (ids == null || ids.length == 0) return;
-        RemoteViews v = build(ctx);
-        for (int id : ids) mgr.updateAppWidget(id, v);
+        for (int id : ids) mgr.updateAppWidget(id, build(ctx, mgr, id));
     }
 
     private static boolean isToday(long ts) {
@@ -75,7 +81,22 @@ public class TraxWidget extends AppWidgetProvider {
         return PendingIntent.getActivity(ctx, 3, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    static RemoteViews build(Context ctx) {
+    private static final int SIZE_TINY = 0, SIZE_WIDE = 1, SIZE_TALL = 2, SIZE_BIG = 3;
+
+    /** Размер виджета в dp (в портретной ориентации: ширина минимальная, высота максимальная). */
+    private static int sizeClass(AppWidgetManager mgr, int id) {
+        Bundle o = mgr.getAppWidgetOptions(id);
+        int w = o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+        int h = o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
+        if (w == 0 || h == 0) return SIZE_WIDE;
+        if (w >= 140 && h >= 140) return SIZE_BIG;
+        if (w < 100 && h < 100) return SIZE_TINY;
+        return w >= h ? SIZE_WIDE : SIZE_TALL;
+    }
+
+    static RemoteViews build(Context ctx, AppWidgetManager mgr, int id) {
+        int size = sizeClass(mgr, id);
+        if (size != SIZE_BIG) return buildCompact(ctx, size);
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.trax_widget);
         int done = TraxWidgetStore.done(ctx);
         int total = TraxWidgetStore.total(ctx);
@@ -83,7 +104,7 @@ public class TraxWidget extends AppWidgetProvider {
         boolean marked = isToday(lastTs);
         boolean full = total > 0 && done >= total && !marked;
 
-        v.setTextViewText(R.id.tw_count, total > 0 ? done + " из " + total : "");
+        v.setTextViewText(R.id.tw_count, total > 0 ? "осталось " + Math.max(0, total - done) : "");
         v.setOnClickPendingIntent(R.id.tw_header, openApp(ctx));
 
         v.setViewVisibility(R.id.tw_mark, !marked && !full ? View.VISIBLE : View.GONE);
@@ -103,6 +124,48 @@ public class TraxWidget extends AppWidgetProvider {
                 default: status = "отправляется…";
             }
             v.setTextViewText(R.id.tw_marked_sub, "сегодня в " + time + " · " + status);
+        }
+        return v;
+    }
+
+    /** Маленькие размеры: крупно «сколько осталось» и кнопка. */
+    private static RemoteViews buildCompact(Context ctx, int size) {
+        int layout = size == SIZE_TINY ? R.layout.trax_widget_tiny
+            : size == SIZE_TALL ? R.layout.trax_widget_tall : R.layout.trax_widget_wide;
+        RemoteViews v = new RemoteViews(ctx.getPackageName(), layout);
+        int done = TraxWidgetStore.done(ctx);
+        int total = TraxWidgetStore.total(ctx);
+        boolean marked = isToday(TraxWidgetStore.lastTs(ctx));
+        boolean full = total > 0 && done >= total;
+
+        v.setTextViewText(R.id.tw_left, total > 0 ? String.valueOf(Math.max(0, total - done)) : "–");
+        v.setTextViewText(R.id.tw_left_label, marked ? "✓ отмечено" : "осталось");
+        v.setTextColor(R.id.tw_left_label, marked ? 0xFFA3FF12 : 0xFF8E95A2);
+
+        PendingIntent mark = broadcast(ctx, ACTION_MARK, 1);
+        PendingIntent undo = broadcast(ctx, ACTION_UNDO, 2);
+        PendingIntent open = openApp(ctx);
+
+        if (size == SIZE_TINY) {
+            // Одна плитка: тап отмечает; если уже отмечено сегодня или абонемент заполнен — открывает приложение.
+            v.setOnClickPendingIntent(R.id.tw_root, marked || full ? open : mark);
+            return v;
+        }
+        v.setOnClickPendingIntent(R.id.tw_header, open);
+        if (marked) {
+            v.setTextViewText(R.id.tw_btn, "Отменить");
+            v.setTextViewTextSize(R.id.tw_btn, android.util.TypedValue.COMPLEX_UNIT_SP, 12);
+            v.setTextColor(R.id.tw_btn, 0xFFF3F4F6);
+            v.setInt(R.id.tw_btn, "setBackgroundResource", R.drawable.trax_widget_btn_dark);
+            v.setOnClickPendingIntent(R.id.tw_btn, undo);
+        } else if (full) {
+            v.setTextViewText(R.id.tw_btn, "Открыть");
+            v.setTextViewTextSize(R.id.tw_btn, android.util.TypedValue.COMPLEX_UNIT_SP, 12);
+            v.setTextColor(R.id.tw_btn, 0xFFF3F4F6);
+            v.setInt(R.id.tw_btn, "setBackgroundResource", R.drawable.trax_widget_btn_dark);
+            v.setOnClickPendingIntent(R.id.tw_btn, open);
+        } else {
+            v.setOnClickPendingIntent(R.id.tw_btn, mark);
         }
         return v;
     }

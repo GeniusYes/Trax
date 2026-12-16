@@ -71,8 +71,18 @@ public class TraxSyncJob extends JobService {
         return true;
     }
 
+    // Отправки идут строго по одной: иначе «Отменить» могло прочитать Диск
+    // раньше, чем предыдущая отправка записала туда отметку.
+    private static final Object LOCK = new Object();
+
     /** @return true, если стоит повторить позже (временная ошибка сети). */
     static boolean run(Context ctx) throws Exception {
+        synchronized (LOCK) {
+            return runLocked(ctx);
+        }
+    }
+
+    private static boolean runLocked(Context ctx) throws Exception {
         JSONArray ops = TraxWidgetStore.getOps(ctx);
         if (ops.length() == 0) return false;
         String email = TraxWidgetStore.email(ctx);

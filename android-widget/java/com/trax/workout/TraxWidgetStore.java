@@ -84,17 +84,17 @@ final class TraxWidgetStore {
         if (id.isEmpty()) return;
         JSONArray ops = getOps(ctx);
         JSONArray kept = new JSONArray();
-        boolean wasPending = false;
         for (int i = 0; i < ops.length(); i++) {
             JSONObject op = ops.optJSONObject(i);
             if (op == null) continue;
             if ("add".equals(op.optString("t")) && id.equals(op.optString("id"))) {
-                wasPending = true;
                 continue;
             }
             kept.put(op);
         }
-        if (!wasPending) {
+        // Удаление ставим всегда: фоновая отправка могла уже забрать эту отметку
+        // и как раз сейчас записывает её на Диск. Удаление несуществующей ничего не ломает.
+        {
             try {
                 JSONObject op = new JSONObject();
                 op.put("t", "del");
