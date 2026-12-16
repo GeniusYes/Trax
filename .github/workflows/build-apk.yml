@@ -5,6 +5,9 @@ on:
     branches: [ main, master, 'claude/**' ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -214,3 +217,23 @@ jobs:
         with:
           name: ${{ env.APK_NAME }}
           path: ${{ env.APK_NAME }}.apk
+
+      # Прямая ссылка на APK: нажал на телефоне — скачался и ставится, без входа в GitHub и без архива.
+      # main  -> https://github.com/GeniusYes/Trax/releases/download/apk-main/Trax.apk
+      # ветка -> https://github.com/GeniusYes/Trax/releases/download/apk-<имя ветки>/Trax.apk
+      - name: Publish APK as a direct download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BR="${GITHUB_REF_NAME#claude/}"
+          TAG="apk-$(echo "$BR" | tr -c 'A-Za-z0-9._-' '-' | sed 's/-*$//')"
+          cp "${APK_NAME}.apk" Trax.apk
+          NOTE="Сборка ${APK_NAME#Trax_} (Алматы), ветка ${GITHUB_REF_NAME}, коммит ${GITHUB_SHA::7}"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --title "Trax ${APK_NAME#Trax_}" --notes "$NOTE"
+          else
+            PRE=""; [ "$GITHUB_REF_NAME" = "main" ] || PRE="--prerelease"
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "Trax ${APK_NAME#Trax_}" --notes "$NOTE" $PRE
+          fi
+          gh release upload "$TAG" Trax.apk --clobber
+          echo "APK: https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/Trax.apk" | tee -a $GITHUB_STEP_SUMMARY
