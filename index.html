@@ -106,6 +106,14 @@
       pointer-events: none;
     }
 
+    /* Окно «Что нового» */
+    @keyframes wnPop { 0% { opacity: 0; transform: translateY(18px) scale(.94); } 100% { opacity: 1; transform: none; } }
+    @keyframes wnItem { 0% { opacity: 0; transform: translateX(-10px); } 100% { opacity: 1; transform: none; } }
+    @keyframes wnGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(163,255,18,.35), 0 0 32px rgba(163,255,18,.25); } 50% { box-shadow: 0 0 0 10px rgba(163,255,18,0), 0 0 44px rgba(163,255,18,.4); } }
+    #whatsNewModal:not(.hidden) .wn-card { animation: wnPop .42s cubic-bezier(.2,.9,.3,1.2) both; }
+    #whatsNewModal:not(.hidden) .wn-item { animation: wnItem .4s ease-out both; }
+    .wn-badge { animation: wnGlow 2.4s ease-in-out infinite; }
+
     @keyframes pulseHighlight {
       0% { background-color: rgba(163, 255, 18, 0.35); box-shadow: 0 0 0 2px #A3FF12; }
       70% { background-color: rgba(163, 255, 18, 0.15); box-shadow: 0 0 0 1px rgba(163, 255, 18, 0.5); }
@@ -532,6 +540,23 @@
         <button id="unsavedSaveBtn" class="w-full py-3 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm">Сохранить</button>
         <button id="unsavedDiscardBtn" class="w-full py-3 rounded-xl bg-[#1E2126] text-red-400 font-bold text-sm">Не сохранять</button>
         <button onclick="closeUnsavedModal()" class="w-full py-3 rounded-xl bg-[#1E2126] text-gray-300 font-bold text-sm">Остаться</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО: Что нового (после обновления) -->
+  <div id="whatsNewModal" class="fixed inset-0 z-[80] hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="if (event.target === this) closeWhatsNewModal()">
+    <div class="wn-card w-full max-w-sm max-h-[88vh] flex flex-col bg-[#15171A] border border-[#2A2F37] rounded-3xl overflow-hidden">
+      <div class="relative px-5 pt-7 pb-5 text-center bg-gradient-to-b from-[#A3FF12]/[0.14] to-transparent">
+        <div class="wn-badge w-16 h-16 rounded-2xl bg-[#A3FF12] text-[#0B0C0E] flex items-center justify-center mx-auto">
+          <svg viewBox="0 0 24 24" class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
+        </div>
+        <h3 class="text-xl font-black text-white mt-4">Что нового</h3>
+        <p id="wnDate" class="text-xs font-bold text-[#8E95A2] mt-1"></p>
+      </div>
+      <div id="wnList" class="px-5 pb-2 space-y-3 overflow-y-auto"></div>
+      <div class="p-5 pt-4">
+        <button onclick="closeWhatsNewModal()" class="w-full py-3.5 rounded-xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-sm">Отлично</button>
       </div>
     </div>
   </div>
@@ -2451,6 +2476,54 @@ async function signInWithGoogle(notify = true) {
       } catch (e) {}
     }
 
+    // ==================== ЧТО НОВОГО ====================
+    // При каждом заметном изменении добавляем запись В НАЧАЛО списка с id на 1 больше.
+    // После обновления приложение один раз покажет окно с записями, которых человек ещё не видел.
+    const RELEASE_NOTES = [
+      {
+        id: 1,
+        date: '18 декабря',
+        items: [
+          { icon: '🗓️', title: 'Календарь тренировок', text: 'Кнопка «Календарь» на главном экране: тренировки текущего абонемента ярко-зелёные, прошлых абонементов бледные.' },
+          { icon: '✨', title: 'Окно «Что нового»', text: 'После каждого обновления здесь будет коротко написано, что изменилось.' }
+        ]
+      }
+    ];
+    const SEEN_NOTES_KEY = 'trax_seen_release_notes';
+
+    function maybeShowWhatsNew() {
+      const latest = RELEASE_NOTES.length ? RELEASE_NOTES[0].id : 0;
+      let seen = Number(localStorage.getItem(SEEN_NOTES_KEY));
+      if (localStorage.getItem(SEEN_NOTES_KEY) === null) {
+        // Новая установка без данных: рассказывать не о чем, просто запоминаем.
+        if (!localStorage.getItem(STORAGE_KEY)) { localStorage.setItem(SEEN_NOTES_KEY, String(latest)); return; }
+        seen = latest - 1;
+      }
+      const fresh = RELEASE_NOTES.filter(n => n.id > seen);
+      if (!fresh.length) return;
+      showWhatsNew(fresh);
+    }
+
+    function showWhatsNew(notes) {
+      notes = notes || RELEASE_NOTES.slice(0, 1);
+      document.getElementById('wnDate').textContent = notes.length === 1 ? `Обновление от ${notes[0].date}` : `Обновления с ${notes[notes.length - 1].date}`;
+      const items = notes.flatMap(n => n.items);
+      document.getElementById('wnList').innerHTML = items.map((it, i) => `
+        <div class="wn-item flex gap-3 p-3.5 rounded-2xl bg-[#0B0C0E] border border-[#24282F]" style="animation-delay:${180 + i * 90}ms">
+          <div class="w-10 h-10 shrink-0 rounded-xl bg-[#A3FF12]/10 border border-[#A3FF12]/25 flex items-center justify-center text-lg">${it.icon || '•'}</div>
+          <div class="min-w-0">
+            <div class="text-sm font-extrabold text-white">${escapeHtml(it.title)}</div>
+            <div class="text-xs text-[#8E95A2] leading-relaxed mt-0.5">${escapeHtml(it.text)}</div>
+          </div>
+        </div>`).join('');
+      document.getElementById('whatsNewModal').classList.remove('hidden');
+    }
+
+    function closeWhatsNewModal() {
+      document.getElementById('whatsNewModal').classList.add('hidden');
+      if (RELEASE_NOTES.length) localStorage.setItem(SEEN_NOTES_KEY, String(RELEASE_NOTES[0].id));
+    }
+
     // ==================== НАТИВНЫЕ ПЛАГИНЫ (Android) ====================
     // Каждый плагин может отсутствовать (старый APK или веб-версия) — тогда работает прежнее поведение.
     function capPlugin(name) {
@@ -2524,6 +2597,7 @@ async function signInWithGoogle(notify = true) {
       editCycleModal: () => saveEditCycleModal()
     };
     const MODAL_CLOSE = {
+      whatsNewModal: () => closeWhatsNewModal(),
       unsavedModal: () => closeUnsavedModal(),
       confirmDeleteModal: () => closeConfirmDeleteModal(),
       workoutModal: () => closeWorkoutModal(),
@@ -2534,7 +2608,7 @@ async function signInWithGoogle(notify = true) {
       cloudModal: () => closeCloudSettingsModal()
     };
     // Порядок: сверху то, что открывается поверх остального.
-    const MODAL_ORDER = ['unsavedModal', 'confirmDeleteModal', 'workoutModal', 'viewCommentModal', 'newCycleModal', 'editCycleModal', 'exportModal', 'cloudModal'];
+    const MODAL_ORDER = ['whatsNewModal', 'unsavedModal', 'confirmDeleteModal', 'workoutModal', 'viewCommentModal', 'newCycleModal', 'editCycleModal', 'exportModal', 'cloudModal'];
 
     function handleBack() {
       if (pkOpenSheet) { pkHide(); return true; }
@@ -2581,6 +2655,7 @@ async function signInWithGoogle(notify = true) {
     initNativeFiles();
     render();
     window.addEventListener('load', () => {
+      setTimeout(maybeShowWhatsNew, 350);
       checkForAppUpdate();
       initGoogleTokenClient();
       if (cloudMeta.connected) syncWithDrive(false);
