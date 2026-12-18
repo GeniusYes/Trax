@@ -153,6 +153,14 @@
     .tdow:nth-child(n+6){color:#c46a6a}
     .td{height:42px;width:42px;justify-self:center;border:0;border-radius:50%;background:none;color:#F3F4F6;font-size:16px;font-weight:600;padding:0}
     .td.oth{color:#3A3F47}.td.fut{color:#4B515C}.td.today{color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent-border)}.td.sel{background:var(--accent);color:var(--bg-main)}
+    /* Разворачиваемый календарь тренировок на главном экране */
+    .wcal-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease}
+    .wcal-body.open{grid-template-rows:1fr}
+    .wcal-body>div{overflow:hidden;min-height:0}
+    .td.wk{background:var(--accent);color:var(--bg-main);font-weight:800;box-shadow:0 0 12px rgba(163,255,18,.28)}
+    .td.wk.old{background:var(--accent-dim);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent-border)}
+    .td.wk.oth{opacity:.35}
+    .td:not(.wk){pointer-events:none}
     .trow{display:flex;gap:8px;margin-top:12px}
     .tbtn{flex:1;height:50px;border:0;border-radius:14px;font-weight:800;font-size:14px;background:var(--bg-card-elevated);color:#d1d5db}
     .tdisp{display:flex;justify-content:center;align-items:baseline;gap:6px;font-size:52px;font-weight:800;font-variant-numeric:tabular-nums;margin:4px 0 18px;color:#fff}
@@ -223,6 +231,24 @@
         class="w-full py-4 rounded-2xl bg-[#A3FF12] text-[#0B0C0E] font-extrabold text-base tracking-tight shadow-[0_6px_24px_rgba(163,255,18,0.22)] active:scale-[0.99] transition disabled:opacity-40 disabled:pointer-events-none">
         Добавить тренировку
       </button>
+
+      <div class="rounded-2xl bg-[#15171A] border border-[#24282F]">
+        <button onclick="toggleWorkoutCalendar()"
+          class="w-full py-3.5 px-5 text-gray-200 font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition">
+          <span>Календарь</span>
+          <svg id="chevronCal" class="w-4 h-4 text-gray-400 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+        <div id="wcalBody" class="wcal-body">
+          <div>
+            <div id="wcalInner" class="px-3 pb-4">
+              <div class="tcal-h"><button class="tnav" onclick="shiftWorkoutCalendar(-1)" aria-label="Предыдущий месяц">‹</button><b id="wcalT"></b><button class="tnav" onclick="shiftWorkoutCalendar(1)" aria-label="Следующий месяц">›</button></div>
+              <div class="tcal-g" id="wcalG"></div>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <button onclick="openNewCycleModal()"
         class="w-full py-3.5 rounded-2xl bg-[#15171A] border border-[#24282F] text-gray-200 font-bold text-sm hover:border-gray-600 active:scale-[0.99] transition">
@@ -1591,6 +1617,64 @@ async function signInWithGoogle(notify = true) {
       pkDrawCal();
     }
 
+    // Календарь тренировок на главном экране: разворачивается под кнопкой, всегда 6 строк.
+    // Тренировки текущего абонемента залиты зелёным, прошлых — приглушённым зелёным.
+    const wcal = { y: new Date().getFullYear(), m: new Date().getMonth() };
+    function toggleWorkoutCalendar() {
+      const open = !document.getElementById('wcalBody').classList.contains('open');
+      if (open) { const t = new Date(); wcal.y = t.getFullYear(); wcal.m = t.getMonth(); drawWorkoutCalendar(); }
+      document.getElementById('wcalBody').classList.toggle('open', open);
+      document.getElementById('chevronCal').classList.toggle('rotate-180', open);
+    }
+    function shiftWorkoutCalendar(k) {
+      wcal.m += k;
+      if (wcal.m < 0) { wcal.m = 11; wcal.y--; }
+      if (wcal.m > 11) { wcal.m = 0; wcal.y++; }
+      drawWorkoutCalendar();
+    }
+    function workoutDayMap() {
+      const map = {};
+      const add = (cycleId, w) => {
+        const d = new Date(w.date), key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+        if (!map[key] || cycleId === 'current') map[key] = { cycleId, id: w.id };
+      };
+      state.history.forEach(c => c.workouts.forEach(w => add(c.id, w)));
+      state.current.workouts.forEach(w => add('current', w));
+      return map;
+    }
+    function drawWorkoutCalendar() {
+      document.getElementById('wcalT').textContent = `${MONTHS_FULL[wcal.m]} ${wcal.y}`;
+      const first = (new Date(wcal.y, wcal.m, 1).getDay() + 6) % 7, t = new Date(), map = workoutDayMap();
+      let h = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((x) => `<div class="tdow">${x}</div>`).join('');
+      for (let k = 0; k < 42; k++) {
+        const dt = new Date(wcal.y, wcal.m, k - first + 1), y = dt.getFullYear(), m = dt.getMonth(), d = dt.getDate();
+        const c = ['td'], w = map[`${y}-${m}-${d}`];
+        if (m !== wcal.m) c.push('oth');
+        if (y === t.getFullYear() && m === t.getMonth() && d === t.getDate()) c.push('today');
+        if (w) { c.push('wk'); if (w.cycleId !== 'current') c.push('old'); }
+        h += w ? `<button class="${c.join(' ')}" data-c="${w.cycleId}" data-w="${w.id}">${d}</button>`
+               : `<div class="${c.join(' ')} flex items-center justify-center">${d}</div>`;
+      }
+      document.getElementById('wcalG').innerHTML = h;
+    }
+    function initWorkoutCalendar() {
+      document.getElementById('wcalG').onclick = (e) => {
+        const b = e.target.closest('[data-w]');
+        if (!b) return;
+        if (b.dataset.c === 'current') focusWorkoutInCurrent(b.dataset.w);
+        else openEditWorkoutModal(b.dataset.c, b.dataset.w);
+      };
+      let sx = null;
+      const el = document.getElementById('wcalInner');
+      el.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
+      el.addEventListener('touchend', (e) => {
+        if (sx === null) return;
+        const dx = e.changedTouches[0].clientX - sx;
+        if (Math.abs(dx) > 50) shiftWorkoutCalendar(dx < 0 ? 1 : -1);
+        sx = null;
+      });
+    }
+
     // Клавиатура времени, как в будильнике: «530» → 05:30, «215» → 02:15, «2150» → 21:50.
     // Нажатие на часы или минуты сверху позволяет перебить только их.
     const kp = { h: 0, m: 0, fld: 'seq', cnt: 0, buf: '' };
@@ -1686,6 +1770,7 @@ async function signInWithGoogle(notify = true) {
       }
 
       renderCirclesGrid();
+      if (document.getElementById('wcalBody').classList.contains('open')) drawWorkoutCalendar();
       renderCurrentWorkouts();
       renderHistory();
       applySectionToggles();
@@ -2491,6 +2576,7 @@ async function signInWithGoogle(notify = true) {
     };
     initPullToRefresh();
     initPickers();
+    initWorkoutCalendar();
     initBackHandling();
     initNativeFiles();
     render();
