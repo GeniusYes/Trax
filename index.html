@@ -1431,6 +1431,34 @@ async function signInWithGoogle(notify = true) {
     // ==================== БАРАБАНЫ (дата, время, числа) ====================
     // Барабан: прокрутка пальцем со щелчком на каждом значении, колёсико мыши = ровно один шаг,
     // мышью можно тянуть. Нажатие на значение в центре вызывает onTap.
+    // ===== Деревянный щелчок барабана (выбор Евгения, тихо) =====
+    // Короткий (≈12 мс) отфильтрованный шум с быстрым затуханием — звук «трещотки».
+    const Tick = (() => {
+      let ctx = null, buf = null, lastAt = 0;
+      function init() {
+        if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return; }
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        try { ctx = new AC(); } catch (e) { return; }
+        const sr = ctx.sampleRate, n = Math.floor(sr * 0.012);
+        buf = ctx.createBuffer(1, n, sr);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sr * 0.0022));
+      }
+      ['pointerdown', 'touchstart', 'keydown'].forEach(ev => window.addEventListener(ev, init, { capture: true, passive: true }));
+      return function play() {
+        if (!ctx || !buf || ctx.state !== 'running') return;
+        const now = performance.now();
+        if (now - lastAt < 18) return;
+        lastAt = now;
+        const src = ctx.createBufferSource(); src.buffer = buf;
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1700; bp.Q.value = 1.8;
+        const g = ctx.createGain(); g.gain.value = 0.26;
+        src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+        src.start();
+      };
+    })();
+
     function Wheel(el, labels, loop, onChange, onTap) {
       const w = { el, labels, loop, idx: 0, copies: loop ? 21 : 1, timer: 0, cur: -1, items: [] };
       w.H = () => Number(el.dataset.ih) || 40;
@@ -1451,15 +1479,21 @@ async function signInWithGoogle(notify = true) {
       w.set = (i, smooth) => {
         w.idx = i;
         const p = w.base() + i;
+        // Программная установка (открытие окна) — без щелчков.
+        clearTimeout(w.qt); w.quiet = true;
         el.scrollTo({ top: p * w.H(), behavior: smooth ? 'smooth' : 'auto' });
         w.mark(p);
+        w.qt = setTimeout(() => { w.quiet = false; }, smooth ? 450 : 60);
       };
       el.addEventListener('scroll', () => {
-        w.mark(Math.round(el.scrollTop / w.H()));
+        const at = Math.round(el.scrollTop / w.H());
+        // Щёлкаем по реальному положению барабана, а не по подсветке.
+        if (at !== w.pos) { if (w.pos !== undefined && !w.quiet) Tick(); w.pos = at; }
+        w.mark(at);
         clearTimeout(w.timer);
         w.timer = setTimeout(() => {
           const p = Math.round(el.scrollTop / w.H()), n = w.labels.length, i = ((p % n) + n) % n;
-          if (w.loop && Math.abs(p - (w.base() + i)) >= n) { el.scrollTop = (w.base() + i) * w.H(); w.mark(w.base() + i); }
+          if (w.loop && Math.abs(p - (w.base() + i)) >= n) { el.scrollTop = (w.base() + i) * w.H(); w.pos = w.base() + i; w.mark(w.pos); }
           if (i !== w.idx) { w.idx = i; onChange(i); }
         }, 130);
       }, { passive: true });
@@ -2480,6 +2514,13 @@ async function signInWithGoogle(notify = true) {
     // При каждом заметном изменении добавляем запись В НАЧАЛО списка с id на 1 больше.
     // После обновления приложение один раз покажет окно с записями, которых человек ещё не видел.
     const RELEASE_NOTES = [
+      {
+        id: 2,
+        date: '23 декабря',
+        items: [
+          { icon: '🥁', title: 'Щелчок барабанов', text: 'Когда крутите дату, время или число тренировок, слышен тихий деревянный щелчок.' }
+        ]
+      },
       {
         id: 1,
         date: '18 декабря',
