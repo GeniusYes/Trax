@@ -5,6 +5,9 @@ on:
     branches: [ main, master, 'claude/**' ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -68,7 +71,7 @@ jobs:
               )
               code = code.replace(
                   "public class MainActivity extends BridgeActivity {}",
-                  "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        registerPlugin(GoogleAuth.class);\n        super.onCreate(savedInstanceState);\n    }\n}"
+                  "public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        registerPlugin(GoogleAuth.class);\n        registerPlugin(TraxWidgetPlugin.class);\n        super.onCreate(savedInstanceState);\n    }\n}"
               )
               with open(p, "w") as f:
                   f.write(code)
@@ -88,6 +91,31 @@ jobs:
               with open(p, "w") as f:
                   f.write(xml)
           EOF
+
+      # Виджет «Тренировка прошла» на домашний экран: код и ресурсы лежат в android-widget/.
+      - name: Add Trax home screen widget
+        run: |
+          cp -r android-widget/java/. android/app/src/main/java/
+          cp -r android-widget/res/. android/app/src/main/res/
+          grep -n "TraxWidgetPlugin" android/app/src/main/java/com/trax/workout/MainActivity.java
+          python3 - <<'PY'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          block = (
+              '        <receiver android:name=".TraxWidget" android:exported="true" android:label="@string/tw_label">\n'
+              '            <intent-filter>\n'
+              '                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n'
+              '            </intent-filter>\n'
+              '            <meta-data android:name="android.appwidget.provider" android:resource="@xml/trax_widget_info" />\n'
+              '        </receiver>\n'
+              '        <service android:name=".TraxSyncJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />\n'
+          )
+          if 'TraxWidget' not in s:
+              assert s.count('</application>') == 1
+              s = s.replace('</application>', block + '    </application>')
+              open(p, 'w').write(s)
+          PY
+          grep -n "Trax" android/app/src/main/AndroidManifest.xml
 
       # Старые Android (10 и ниже) просят разрешение на запись в папку «Документы».
       - name: Allow saving Excel to Documents on old Android
@@ -189,3 +217,23 @@ jobs:
         with:
           name: ${{ env.APK_NAME }}
           path: ${{ env.APK_NAME }}.apk
+
+      # Прямая ссылка на APK: нажал на телефоне — скачался и ставится, без входа в GitHub и без архива.
+      # main  -> https://github.com/GeniusYes/Trax/releases/download/apk-main/Trax.apk
+      # ветка -> https://github.com/GeniusYes/Trax/releases/download/apk-<имя ветки>/Trax.apk
+      - name: Publish APK as a direct download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BR="${GITHUB_REF_NAME#claude/}"
+          TAG="apk-$(echo "$BR" | tr -c 'A-Za-z0-9._-' '-' | sed 's/-*$//')"
+          cp "${APK_NAME}.apk" Trax.apk
+          NOTE="Сборка ${APK_NAME#Trax_} (Алматы), ветка ${GITHUB_REF_NAME}, коммит ${GITHUB_SHA::7}"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --title "Trax ${APK_NAME#Trax_}" --notes "$NOTE"
+          else
+            PRE=""; [ "$GITHUB_REF_NAME" = "main" ] || PRE="--prerelease"
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "Trax ${APK_NAME#Trax_}" --notes "$NOTE" $PRE
+          fi
+          gh release upload "$TAG" Trax.apk --clobber
+          echo "APK: https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/Trax.apk" | tee -a $GITHUB_STEP_SUMMARY
